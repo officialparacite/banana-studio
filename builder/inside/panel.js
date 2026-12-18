@@ -19,6 +19,7 @@
 
   let tab = 'details';
   let started = false;
+  let moreOpen = true;       // More options, open or folded
   const typed = new Map();   // test values typed for a call: "<owner>:<node>" -> { expr: text }
   const failed = new Map();  // the last test's error text, by the same key
   const busy = new Set();    // calls being made now
@@ -162,7 +163,11 @@
     if (more.length) {
       const s = section('More options');
       s.classList.add('ip-more');
-      for (const f of more) s.append(fieldRow(inside, node, f));
+      const h = s.querySelector('.ip-h');
+      h.classList.add('ip-fold');
+      h.prepend(el('span', 'ip-chev', moreOpen ? '⌄' : '›'));
+      h.addEventListener('click', () => { moreOpen = !moreOpen; draw(); });
+      if (moreOpen) for (const f of more) s.append(fieldRow(inside, node, f));
       body.append(s);
     }
     if (node.kind === 'request') body.append(testSection(owner, node));
@@ -310,7 +315,7 @@
       try { const parsed = JSON.parse(t); if (parsed && typeof parsed === 'object') value = parsed; } catch (e) { /* a text body */ }
       return edit(node.id, f.name, value);
     });
-    return row(f.label, c, 'ip-wide');
+    return row(f.label, c, 'ip-top');
   }
 
   // ---------- Test this call ----------
@@ -484,8 +489,15 @@
     // In Run the page's own values went in. Outside Run, the values typed for the test did.
     const live = builder() && builder().mode === 'run';
     const values = live ? {} : typed.get(`${ownerId}:${node.id}`) || {};
-    const ins = el('div', 'ip-in');
-    ins.append(el('div', 'ip-sub', 'Went in'));
+    const box = el('div', 'ip-run');
+    const line = (io, type, name, value, mark) => {
+      const r = el('div', 'ip-io');
+      r.dataset[mark] = name[0];
+      const v = el('span', 'ip-value', value);
+      v.style.color = colorOf(type);
+      r.append(el('span', 'ip-dir', io), dot(type), el('span', 'ip-name', name[1]), el('span', 'ip-eq', '='), v);
+      return r;
+    };
     let count = 0;
     for (const input of I.inputsOf(node)) {
       if (input.event) continue;
@@ -493,32 +505,29 @@
       try { raw = I.fieldText(p, ownerId, node.id, input.name); } catch (e) { raw = ''; }
       if (raw === '' || raw === undefined) continue;
       const filled = typeof raw === 'string' ? (input.name === 'url' ? fillAddress(raw, values) : fillWith(raw, values)) : toText(fillDeep(raw, values));
-      const line = el('div', 'ip-io');
-      line.dataset.input = input.name;
-      line.append(el('span', 'ip-label', input.label), el('span', 'ip-value', filled === '' ? '(empty)' : short(filled)));
-      ins.append(line);
+      box.append(line(count ? '' : 'In', input.field === 'text' ? 'text' : 'any', [input.name, input.label], filled === '' ? '(empty)' : short(filled), 'input'));
       count++;
     }
-    if (!count) ins.append(el('div', 'ip-hint', 'Nothing goes in.'));
-    s.append(ins);
-    const outs = el('div', 'ip-out');
-    outs.append(el('div', 'ip-sub', 'Came out'));
+    if (!count) box.append(el('div', 'ip-hint', 'Nothing goes in.'));
     const value = valueOfNode(ownerId, node);
     if (value === undefined) {
-      outs.append(el('div', 'ip-hint', node.kind === 'request' ? 'Nothing yet. Test the call, or use the page in Run.' : 'Nothing yet. Use the page in Run.'));
+      const none = el('div', 'ip-hint ip-none', node.kind === 'request' ? 'Nothing came out yet. Test the call, or use the page in Run.' : 'Nothing came out yet. Use the page in Run.');
+      box.append(none);
     } else {
       const rows = I.outputsOf(node, value, p).filter((r) => !r.event);
       const wired = new Set((inside.wires || []).filter((w) => w.from[0] === node.id).map((w) => w.from[1]));
       const shown = rows.filter((r) => wired.has(r.name));
       // With no wire out yet, the main rows show instead.
+      let n = 0;
       for (const r of shown.length ? shown : rows.filter((x) => !x.depth && !x.more)) {
-        const line = el('div', 'ip-io');
-        line.dataset.output = r.name;
-        line.append(dot(r.type), el('span', 'ip-label', r.name), el('span', 'ip-value', r.value === undefined || r.value === '' ? '(empty)' : short(r.value)));
-        outs.append(line);
+        const words = r.value === undefined || r.value === '' ? '(empty)' : typeof r.value === 'string' ? short(JSON.stringify(r.value)) : short(r.value);
+        const out = line(n ? '' : 'Out', r.type, [r.name, r.name.replace(/\./g, ' › ')], words, 'output');
+        if (!n) out.classList.add('ip-first');
+        box.append(out);
+        n++;
       }
     }
-    s.append(outs);
+    s.append(box);
     return s;
   }
 
@@ -630,7 +639,9 @@
   function init() {
     if (started) return;
     started = true;
-    for (const name of ['inside:open', 'inside:select', 'inside:changed']) document.addEventListener(name, () => draw());
+    for (const name of ['inside:select', 'inside:changed']) document.addEventListener(name, () => draw());
+    // The canvas may make the panel's column just after it says it opened: then draw a moment later.
+    document.addEventListener('inside:open', () => { if (column()) draw(); else requestAnimationFrame(() => draw()); });
     document.addEventListener('inside:close', () => { const root = column(); if (root && view()) root.textContent = ''; });
     // In Run, a finished step may have new values to show. A box being typed in is left alone.
     document.addEventListener('inside:step', (ev) => {

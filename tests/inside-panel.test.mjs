@@ -239,7 +239,12 @@ try {
   await evaluate(sid, `InsideView.select('n1')`);
   yes('a selected Call an API shows its name, group and plain line', await text('.ip-title') === 'Call an API' && await text('.ip-tag') === 'Calls' && await text('.ip-about') === Inside.kindOf('request').about, await text('.ip-about'));
   const moreFields = await evaluate(sid, `[...${R}.querySelectorAll('.ip-more [data-field]')].map((e) => e.dataset.field).join()`);
-  yes('More options holds the rarely used fields only (not the address)', await text('.ip-more .ip-h') === 'More options' && moreFields === 'method,headers,body,as,once,continueOnError', moreFields);
+  yes('More options holds the rarely used fields only (not the address)', (await text('.ip-more .ip-h')).endsWith('More options') && moreFields === 'method,headers,body,as,once,continueOnError', moreFields);
+
+  await click(sid, P('.ip-more .ip-h'));
+  const folded = await evaluate(sid, `${R}.querySelectorAll('.ip-more [data-field]').length`);
+  await click(sid, P('.ip-more .ip-h'));
+  yes('a click on More options folds it, and another opens it again', folded === 0 && await evaluate(sid, `${R}.querySelectorAll('.ip-more [data-field]').length`) === 6, String(folded));
 
   // ---- editing ----
   await click(sid, P('.ip-more input[data-field="as"]'));
@@ -290,7 +295,7 @@ try {
   // ---- Last run ----
   const lastIn = await text('.ip-last .ip-io[data-input="url"] .ip-value');
   const lastOut = await text('.ip-last .ip-io[data-output="json.name"] .ip-value');
-  yes('Last run shows what went in (the filled address) and what came out (the wired output with its value)', lastIn === '/practice/api/people/mchen' && lastOut === 'Maya Chen', `${lastIn} -> ${lastOut}`);
+  yes('Last run shows what went in (the filled address) and what came out (the wired output with its value)', lastIn === '/practice/api/people/mchen' && lastOut === '"Maya Chen"' && await text('.ip-last .ip-io[data-output="json.name"] .ip-name') === 'json › name' && await text('.ip-last .ip-io[data-input="url"] .ip-dir') === 'In' && await text('.ip-last .ip-io[data-output="json.name"] .ip-dir') === 'Out', `${lastIn} -> ${lastOut}`);
 
   // ---- Last run, in Run mode: what the page itself holds wins over the test ----
   // (The stand-in doesn't mount the page again after an edit, so the answer's own name goes back to what the mounted page uses.)
@@ -304,7 +309,7 @@ try {
   await evaluate(sid, `document.getElementById('inside').dispatchEvent(new CustomEvent('inside:step', { bubbles: true, detail: { node: 'n1', phase: 'end', ok: true } }))`);
   const runIn = await text('.ip-last .ip-io[data-input="url"] .ip-value');
   const runOut = await text('.ip-last .ip-io[data-output="json.name"] .ip-value');
-  yes('in Run, Last run follows the page: a finished step redraws it with the value the page holds', ran === 'Sam Rivera' && runIn === '/practice/api/people/samr' && runOut === 'Sam Rivera', `${ran}: ${runIn} -> ${runOut}`);
+  yes('in Run, Last run follows the page: a finished step redraws it with the value the page holds', ran === 'Sam Rivera' && runIn === '/practice/api/people/samr' && runOut === '"Sam Rivera"', `${ran}: ${runIn} -> ${runOut}`);
   await evaluate(sid, `document.getElementById('modeDesign').click()`);
   await until(sid, `state.mode === 'design' && !!state.app`);
   await evaluate(sid, `InsidePanel.draw()`);
@@ -359,6 +364,14 @@ try {
   await evaluate(sid, `InsideView.open('@page')`);
   yes('the page itself: its title, "This page", and no problems', await text('.ip-title') === 'Panel page' && await text('.ip-tag') === 'This page' && await text('.ip-problems .ip-hint') === 'No problems here.', `${await text('.ip-title')} / ${await text('.ip-tag')}`);
   await evaluate(sid, `InsideView.open('button1')`);
+
+  // ---- the column made a moment after "open" ----
+  const late = await evaluate(sid, `(async () => { InsideView.close(); const box = document.getElementById('inside'); box.querySelector('.in-right').remove();
+    InsideView.open('button1');
+    box.innerHTML = '<div class="in-right" style="height: 100%"></div>';
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return (box.querySelector('.in-right .ip-title') || { textContent: null }).textContent; })()`);
+  yes('a column the canvas makes just after it opens is still filled', late === 'button1', String(late));
 
   // ---- closing ----
   await evaluate(sid, `InsideView.close()`);
