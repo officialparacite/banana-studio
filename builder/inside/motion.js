@@ -284,7 +284,7 @@
     if (g) g.killTweensOf(node, 'boxShadow,x');
     node.style.boxShadow = glow(RED);
     node._fxRed = setTimeout(function () {
-      if (moving()) g.to(node, { boxShadow: NO_GLOW, duration: 0.25, clearProps: 'boxShadow' });
+      if (moving()) gs().to(node, { boxShadow: NO_GLOW, duration: 0.25, clearProps: 'boxShadow' });
       else node.style.removeProperty('box-shadow');
     }, 1000);
     if (moving()) g.fromTo(node, { x: 0 }, { keyframes: { x: [0, -6, 6, -6, 6, -6, 6, 0], ease: 'none' }, duration: 0.42, overwrite: 'auto', onComplete: function () { g.set(node, { clearProps: 'transform' }); } });
@@ -374,6 +374,7 @@
     'inside:open': onOpen, 'inside:close': onClose, 'inside:node-added': onNodeAdded, 'inside:snap': onSnap,
     'inside:wire-added': onWireAdded, 'inside:wire-removed': onWireRemoved, 'inside:step': onStep, 'inside:refused': onRefused,
     'inside:changed': function () { remember(); speaker(); },
+    'inside:select': speaker, // the top strip may have been redrawn: keep the speaker button in it
   };
   Object.keys(HANDLERS).forEach(function (name) {
     document.addEventListener(name, function (ev) {

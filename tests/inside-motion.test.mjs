@@ -287,13 +287,13 @@ try {
     const frames = await T.frames(700, () => { const dots = Array.from(document.querySelectorAll('svg.in-wires > circle.in-fx'));
       return { n: T.fx(), dots: dots.length, w2: dots[0] ? T.onPath(dots[0], T.wire('w2')) : null, w4: dots[1] ? T.onPath(dots[1], T.wire('w4')) : null, glow: getComputedStyle(head).boxShadow, other: getComputedStyle(T.node('n1').querySelector('.in-head')).boxShadow }; });
     return frames;`);
-  const riding = ran.filter((f) => f.dots > 0);
+  const riding = ran.filter((f) => f.dots > 0), ridden = riding.length > 0 && riding.every((f) => f.w2 && f.w4);
   const halfway = riding.filter((f) => f.t >= 150 && f.t <= 300);
   yes('step start: one bright dot for each wire into the node (not the live wire)', riding.length >= 8 && riding.every((f) => f.dots === 2), `${riding.length} frames with ${[...new Set(riding.map((f) => f.dots))].join('/')} dots`);
-  yes('...each dot is on its wire\'s curve all the way, start to end', riding.every((f) => f.w2.far < 1.5 && f.w4.far < 1.5) && riding[0].w2.along < 0.2 && riding[riding.length - 1].w2.along > 0.85
-    && riding.every((f, i) => i === 0 || f.w2.along >= riding[i - 1].w2.along - 0.004), `off by at most ${round(Math.max(...riding.map((f) => Math.max(f.w2.far, f.w4.far))))} px, along ${round(riding[0].w2.along)} to ${round(riding[riding.length - 1].w2.along)}`);
-  yes('...mid-way in time the dot is mid-way along the wire, and the trip takes about 450 ms', halfway.length >= 3 && halfway.every((f) => f.w2.along > 0.15 && f.w2.along < 0.85) && riding[riding.length - 1].t >= 350 && riding[riding.length - 1].t <= 560,
-    `along ${halfway.map((f) => round(f.w2.along)).join(' ')}, last dot frame at ${riding[riding.length - 1].t} ms`);
+  yes('...each dot is on its wire\'s curve all the way, start to end', ridden && riding.every((f) => f.w2.far < 1.5 && f.w4.far < 1.5) && riding[0].w2.along < 0.2 && riding[riding.length - 1].w2.along > 0.85
+    && riding.every((f, i) => i === 0 || f.w2.along >= riding[i - 1].w2.along - 0.004), ridden ? `off by at most ${round(Math.max(...riding.map((f) => Math.max(f.w2.far, f.w4.far))))} px, along ${round(riding[0].w2.along)} to ${round(riding[riding.length - 1].w2.along)}` : 'no dots');
+  yes('...mid-way in time the dot is mid-way along the wire, and the trip takes about 450 ms', ridden && halfway.length >= 3 && halfway.every((f) => f.w2.along > 0.15 && f.w2.along < 0.85) && riding[riding.length - 1].t >= 350 && riding[riding.length - 1].t <= 560,
+    ridden ? `along ${halfway.map((f) => round(f.w2.along)).join(' ')}, last dot frame at ${riding[riding.length - 1].t} ms` : 'no dots');
   yes('...the node\'s header glows in its group color while the step runs, other headers don\'t, and the dots are gone', ran[ran.length - 1].glow.includes('rgb(61, 90, 128)') && ran.every((f) => f.other === 'none') && ran[ran.length - 1].n === 0, `${ran[ran.length - 1].glow}, ${ran[ran.length - 1].n} left`);
   const ended = await run(`const n = T.node('n2'), head = n.querySelector('.in-head'); T.send('inside:step', { node: 'n2', phase: 'end', ok: true });
     const frames = await T.frames(700, () => ({ f: getComputedStyle(n).filter, glow: getComputedStyle(head).boxShadow })); return { frames, style: (n.style.filter || '') + '|' + (head.style.boxShadow || '') };`);
@@ -352,9 +352,21 @@ try {
   const moves = await run(`T.send('inside:open', { owner: 'b1', fromRect: { left: 500, top: 300, width: 100, height: 40 } }); const none = T.matrix(T.root()).none; await new Promise((r) => setTimeout(r, 450)); return { reduced: InsideMotion.reduced(), none };`);
   yes('with no override it follows the system\'s reduce-motion setting', follows.was === true && follows.none === true && moves.reduced === false && moves.none === false, JSON.stringify({ follows, moves }));
 
+  // Without GSAP on the page (its file missing), the same events still show their states, at once.
+  const bare = await run(`const keep = window.gsap; window.gsap = undefined; const out = {};
+    try { T.build(); const n2 = T.node('n2'), head = n2.querySelector('.in-head');
+      T.send('inside:open', { owner: 'b1', fromRect: { left: 500, top: 300, width: 100, height: 40 } }); T.addNode('n3', 300, 260); T.send('inside:node-added', { node: 'n3' });
+      T.send('inside:snap', { on: true, x: 580, y: 185 }); T.send('inside:wire-added', { wire: 'w2' }); T.send('inside:step', { node: 'n2', phase: 'start' }); out.glow = getComputedStyle(head).boxShadow;
+      T.send('inside:step', { node: 'n2', phase: 'end', ok: false }); out.red = getComputedStyle(n2).boxShadow; T.send('inside:refused', { text: 'no' }); T.send('inside:wire-removed', { wire: 'w2' });
+      out.fx = T.fx(); out.still = T.matrix(T.root()).none && T.matrix(T.node('n3')).none; await new Promise((r) => setTimeout(r, 1150)); out.redGone = getComputedStyle(n2).boxShadow; T.send('inside:close', { owner: 'b1' });
+    } finally { window.gsap = keep; } return out;`);
+  yes('without GSAP nothing moves and nothing breaks, and the glow and the red still show', bare.glow.includes('rgb(61, 90, 128)') && bare.red.includes('rgb(255, 107, 107)') && bare.redGone === 'none' && bare.fx === 0 && bare.still === true && tab.errors.length === 0,
+    JSON.stringify(bare) + ' ' + tab.errors.join(' | '));
+  await evaluate(sid, 'T.build()');
+
   // ---- 12. sounds: off until asked for, and remembered ----
   const KEY = 'banana:inside-sound';
-  const silent = await run(`T.addWire('w5', '@self', 'n2', 'event', 'M 175 150 L 575 190'); T.send('inside:wire-added', { wire: 'w5' }); T.send('inside:step', { node: 'n2', phase: 'end', ok: false });
+  const silent = await run(`T.send('inside:open', { owner: 'b1', fromRect: null }); T.addWire('w5', '@self', 'n2', 'event', 'M 175 150 L 575 190'); T.send('inside:wire-added', { wire: 'w5' }); T.send('inside:step', { node: 'n2', phase: 'end', ok: false });
     const b = document.querySelector('.in-top button.in-sound');
     return { on: InsideMotion.soundOn(), kept: localStorage.getItem('${KEY}'), heard: InsideMotion.heard().join(','), button: b ? b.getAttribute('aria-pressed') + ' ' + b.title : 'none', buttons: document.querySelectorAll('.in-sound').length };`);
   yes('sound is off by default: nothing is played, nothing is stored, and the speaker button in the top strip says so', silent.on === false && silent.kept === null && silent.heard === '' && silent.button === 'false Sound is off. Click to turn it on.' && silent.buttons === 1, JSON.stringify(silent));
@@ -365,15 +377,17 @@ try {
     return { on: InsideMotion.soundOn(), kept: localStorage.getItem('${KEY}'), heard: InsideMotion.heard().slice(after).join(','), button: b.getAttribute('aria-pressed') + ' ' + b.title };`);
   yes('a click on the speaker turns it on and stores it; a connect ticks, a disconnect ticks lower, the last node ending ok chimes (a middle node doesn\'t), a failed step thuds',
     loud.on === true && loud.kept === '1' && loud.heard === 'connect,disconnect,done,fail' && loud.button === 'true Sound is on. Click to turn it off.', JSON.stringify(loud));
+  const redrawn = await run(`document.querySelector('.in-top').innerHTML = ''; T.send('inside:select', { nodes: ['n1'], wire: null }); const b = document.querySelector('.in-top button.in-sound'); return b ? b.getAttribute('aria-pressed') : 'none';`);
+  yes('...and the speaker button comes back, still on, when the top strip was redrawn', redrawn === 'true', redrawn);
   await send('Page.reload', {}, sid);
   await until(sid, 'document.readyState === "complete" && !!window.InsideMotion && !window.T');
   yes('the choice is remembered after a reload', (await evaluate(sid, 'InsideMotion.soundOn()')) === true);
   yes('...and turning it off forgets it', (await run(`InsideMotion.sound(false); return InsideMotion.soundOn() === false && localStorage.getItem('${KEY}') === null;`)) === true);
 
-  // ---- 13. sixty wires pulsing at once: how many frames in a second ----
+  // ---- 13. sixty wires into one node (59 new ones and w2) pulsing at once: how many frames in a second ----
   await evaluate(sid, `(${standIn.toString()})()`);
   await evaluate(sid, 'T.build()');
-  const many = await run(`for (let i = 0; i < 60; i++) T.addWire('m' + i, '@self', 'n2', i % 2 ? 'text' : 'event', 'M 175 ' + (20 + i * 8) + ' C 380 ' + (20 + i * 8) + ', 380 185, 575 185');
+  const many = await run(`for (let i = 0; i < 59; i++) T.addWire('m' + i, '@self', 'n2', i % 2 ? 'text' : 'event', 'M 175 ' + (20 + i * 8) + ' C 380 ' + (20 + i * 8) + ', 380 185, 575 185');
     T.send('inside:step', { node: 'n2', phase: 'start' }); setTimeout(() => T.send('inside:step', { node: 'n2', phase: 'start' }), 470);
     let top = 0; const frames = await T.frames(1000, () => { const n = document.querySelectorAll('circle.in-fx').length; top = Math.max(top, n); return { n }; });
     const gaps = frames.slice(1).map((f, i) => f.t - frames[i].t);
