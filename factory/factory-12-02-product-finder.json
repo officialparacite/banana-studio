@@ -1,0 +1,559 @@
+{
+  "title": "12.02 · Product finder",
+  "description": "Type a word and press Find: the products for that word fill a table, and a click on a row shows its picture and description.",
+  "note": "Chapter 12, Small complete tools. DummyJSON (dummyjson.com) is a free practice API of a made-up shop, no key, no sign-in. Three insides to visit: the button (search, fill the table, reset the details), the table (rowClicked fills the details panel) and the text box (Enter presses the button).",
+  "group": "Factory 12 · Small complete tools",
+  "host": "https://example.com",
+  "path": "/banana/factory-12-02-product-finder",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Product finder: a search, a table of results, details of one.\nFor: finding one thing among many and reading more about it.\nIn: a search word, then a click on a row.\nOut: a table of matches, and the picture and text of the clicked one.\nWhen: a site has a search address and each result has more to show.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "word",
+      "type": "textbox",
+      "value": "phone",
+      "placeholder": "A word, like phone or oil",
+      "remember": false,
+      "note": "The word to search for. Enter does the same as the button.",
+      "w": 12,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "click",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "go",
+              "note": "Enter in the text box does what the button does."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "enter"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onEnter": [
+        {
+          "do": "click",
+          "target": "go",
+          "note": "Enter in the text box does what the button does.",
+          "node": "n1"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 13,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Find",
+      "style": "primary",
+      "note": "Go inside: the search word goes into the address, the products into the table, and the details are reset.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 260,
+            "props": {
+              "target": "word",
+              "note": "The word typed in the text box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://dummyjson.com/products/search?limit=8&select=title,price,rating,stock,thumbnail,description&q={{wire:w7}}",
+              "note": "Searches the shop for the word. At most eight products come back, under \"products\"."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "found",
+              "value": "{{wire:w8}}",
+              "note": "Puts the products into the table."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "set",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "target": "pic",
+              "value": "",
+              "note": "Takes the old picture away: the details belong to the last search."
+            }
+          },
+          {
+            "id": "n5",
+            "kind": "set",
+            "x": 1100,
+            "y": 80,
+            "props": {
+              "target": "name",
+              "value": "Click a row to see it here.",
+              "note": "Puts the hint back where the name goes."
+            }
+          },
+          {
+            "id": "n6",
+            "kind": "set",
+            "x": 1360,
+            "y": 80,
+            "props": {
+              "target": "about",
+              "value": "",
+              "note": "Empties the old description."
+            }
+          },
+          {
+            "id": "n7",
+            "kind": "status",
+            "x": 1620,
+            "y": 80,
+            "props": {
+              "text": "The shop has {{wire:w10}} products for \"{{wire:w9}}\". Click a row.",
+              "note": "Says how many products the shop has for the word."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "done"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n4",
+              "done"
+            ],
+            "to": [
+              "n5",
+              "run"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n5",
+              "done"
+            ],
+            "to": [
+              "n6",
+              "run"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n6",
+              "done"
+            ],
+            "to": [
+              "n7",
+              "run"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "url"
+            ]
+          },
+          {
+            "id": "w8",
+            "from": [
+              "n2",
+              "json.products"
+            ],
+            "to": [
+              "n3",
+              "value"
+            ]
+          },
+          {
+            "id": "w9",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n7",
+              "text"
+            ]
+          },
+          {
+            "id": "w10",
+            "from": [
+              "n2",
+              "json.total"
+            ],
+            "to": [
+              "n7",
+              "text"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "url",
+            "name": "Search address"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://dummyjson.com/products/search?limit=8&select=title,price,rating,stock,thumbnail,description&q={{word}}",
+          "note": "Searches the shop for the word. At most eight products come back, under \"products\".",
+          "as": "go_n2",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "found",
+          "value": "{{go_n2.json.products}}",
+          "note": "Puts the products into the table.",
+          "node": "n3"
+        },
+        {
+          "do": "set",
+          "target": "pic",
+          "value": "",
+          "note": "Takes the old picture away: the details belong to the last search.",
+          "node": "n4"
+        },
+        {
+          "do": "set",
+          "target": "name",
+          "value": "Click a row to see it here.",
+          "note": "Puts the hint back where the name goes.",
+          "node": "n5"
+        },
+        {
+          "do": "set",
+          "target": "about",
+          "value": "",
+          "note": "Empties the old description.",
+          "node": "n6"
+        },
+        {
+          "do": "status",
+          "text": "The shop has {{go_n2.json.total}} products for \"{{word}}\". Click a row.",
+          "note": "Says how many products the shop has for the word.",
+          "node": "n7"
+        }
+      ]
+    },
+    {
+      "h": 7,
+      "x": 0,
+      "y": 11,
+      "id": "found",
+      "type": "table",
+      "columns": [
+        {
+          "key": "title",
+          "title": "Product"
+        },
+        {
+          "key": "price",
+          "title": "Price"
+        },
+        {
+          "key": "rating",
+          "title": "Rating"
+        }
+      ],
+      "empty": "No products here. Type a word and press Find.",
+      "note": "The products found. Go inside: rowClicked fills the Details panel from the clicked row.",
+      "w": 30,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "set",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "pic",
+              "value": "{{wire:w4}}",
+              "note": "The picture address of the clicked row, into the picture."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "name",
+              "value": "{{wire:w6}} ({{wire:w5}} in stock)",
+              "note": "The name and the stock of the clicked row, into the bold label."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "set",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "target": "about",
+              "value": "{{wire:w7}}",
+              "note": "The description of the clicked row, into the last label."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "rowClicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "done"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "@self",
+              "selected.thumbnail"
+            ],
+            "to": [
+              "n1",
+              "value"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "@self",
+              "selected.stock"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "@self",
+              "selected.title"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "@self",
+              "selected.description"
+            ],
+            "to": [
+              "n3",
+              "value"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onSelect": [
+        {
+          "do": "set",
+          "target": "pic",
+          "value": "{{found.selected.thumbnail}}",
+          "note": "The picture address of the clicked row, into the picture.",
+          "node": "n1"
+        },
+        {
+          "do": "set",
+          "target": "name",
+          "value": "{{found.selected.title}} ({{found.selected.stock}} in stock)",
+          "note": "The name and the stock of the clicked row, into the bold label.",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "about",
+          "value": "{{found.selected.description}}",
+          "note": "The description of the clicked row, into the last label.",
+          "node": "n3"
+        }
+      ]
+    },
+    {
+      "h": 8,
+      "x": 0,
+      "y": 19,
+      "id": "details",
+      "type": "panel",
+      "title": "Details",
+      "note": "Holds the picture, the name and the description of the clicked product.",
+      "w": 30
+    },
+    {
+      "h": 5,
+      "x": 1,
+      "y": 21,
+      "id": "pic",
+      "type": "image",
+      "fit": "contain",
+      "alt": "The picture of the clicked product",
+      "note": "The picture of the clicked product. Hidden until a row is clicked.",
+      "w": 6
+    },
+    {
+      "h": 1,
+      "x": 8,
+      "y": 21,
+      "id": "name",
+      "type": "label",
+      "text": "Click a row to see it here.",
+      "look": {
+        "bold": true
+      },
+      "note": "The name of the clicked product and how many are in stock.",
+      "w": 21
+    },
+    {
+      "h": 4,
+      "x": 8,
+      "y": 22,
+      "id": "about",
+      "type": "label",
+      "text": "",
+      "note": "The description of the clicked product: a field the table has no column for.",
+      "w": 21
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 28,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call and any error.",
+      "w": 30
+    }
+  ]
+}

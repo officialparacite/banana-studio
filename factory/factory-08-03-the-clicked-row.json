@@ -1,0 +1,316 @@
+{
+  "title": "08.03 · The clicked row",
+  "description": "Click a row of the table, and two labels show fields of that row, also fields the table has no column for.",
+  "note": "Chapter 8, Lists and tables. JSONPlaceholder (jsonplaceholder.typicode.com) is a free practice API with made-up people and to-dos, no key, no sign-in. Go inside the table, not the button: its rowClicked event runs two Put into a part, and its \"selected\" output is the row that was clicked.",
+  "group": "Factory 08 · Lists and tables",
+  "host": "https://example.com",
+  "path": "/banana/factory-08-03-the-clicked-row",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "The clicked row: show more about one row.\nFor: a list on top and the details of one item under it.\nIn: the table's rowClicked event and its \"selected\" row.\nOut: fields of the clicked row, put into other parts.\nWhen: a row has more to tell than its columns show.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Get the people",
+      "style": "primary",
+      "note": "Fills the table with ten made-up people. The idea of this preset is inside the table.",
+      "w": 8,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://jsonplaceholder.typicode.com/users",
+              "note": "Asks for the ten made-up people."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "people",
+              "value": "{{wire:w4}}",
+              "note": "Puts the list into the table."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "status",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "text": "Now click a row.",
+              "note": "Says what to do next, in the status bar."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "done"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n1",
+              "json"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n1",
+            "field": "url",
+            "name": "Address"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://jsonplaceholder.typicode.com/users",
+          "note": "Asks for the ten made-up people.",
+          "as": "go_n1",
+          "node": "n1"
+        },
+        {
+          "do": "set",
+          "target": "people",
+          "value": "{{go_n1.json}}",
+          "note": "Puts the list into the table.",
+          "node": "n2"
+        },
+        {
+          "do": "status",
+          "text": "Now click a row.",
+          "note": "Says what to do next, in the status bar.",
+          "node": "n3"
+        }
+      ]
+    },
+    {
+      "h": 8,
+      "x": 0,
+      "y": 11,
+      "id": "people",
+      "type": "table",
+      "columns": [
+        {
+          "key": "name",
+          "title": "Name"
+        },
+        {
+          "key": "username",
+          "title": "User name"
+        }
+      ],
+      "empty": "No rows yet. Press Get the people.",
+      "note": "Go inside: rowClicked runs two Put into a part. They read fields of \"selected\", the clicked row.",
+      "w": 30,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "set",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "who",
+              "value": "You clicked: {{wire:w3}}",
+              "note": "The name of the clicked row, into the first label."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "more",
+              "value": "City: {{wire:w5}}. Works at: {{wire:w4}}.",
+              "note": "Two more fields of the clicked row, into the second label. address.city sits one level down."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "rowClicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "done"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "@self",
+              "selected.name"
+            ],
+            "to": [
+              "n1",
+              "value"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "@self",
+              "selected.company.name"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "@self",
+              "selected.address.city"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onSelect": [
+        {
+          "do": "set",
+          "target": "who",
+          "value": "You clicked: {{people.selected.name}}",
+          "note": "The name of the clicked row, into the first label.",
+          "node": "n1"
+        },
+        {
+          "do": "set",
+          "target": "more",
+          "value": "City: {{people.selected.address.city}}. Works at: {{people.selected.company.name}}.",
+          "note": "Two more fields of the clicked row, into the second label. address.city sits one level down.",
+          "node": "n2"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 20,
+      "id": "who",
+      "type": "label",
+      "text": "Click a row.",
+      "look": {
+        "bold": true
+      },
+      "note": "The name of the clicked row.",
+      "w": 30
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 21,
+      "id": "more",
+      "type": "label",
+      "text": "",
+      "note": "The city and the company of the clicked row: two fields the table has no column for.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 23,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call and any error.",
+      "w": 30
+    }
+  ]
+}

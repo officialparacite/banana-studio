@@ -1,0 +1,139 @@
+{
+  "title": "11.06 · One copy in every row",
+  "description": "On the front page of Hacker News, every story row gets its own Copy link button.",
+  "note": "Chapter 11, Parts on an existing site. Select the button and look at \"On the site\": In the page, at the end of tr.athing .titleline, with \"One copy in every row\" on. The site has 30 such rows, so there are 30 buttons. Go inside: the Value of Copy ends in {{row.id}}, typed by hand, because each copy knows its own row (row.id is the story's number). In the builder, press \"Design on the site\" to see the copies. To try it for real: Export, install, and open news.ycombinator.com.",
+  "group": "Factory 11 · Parts on an existing site",
+  "kind": "site",
+  "host": "https://news.ycombinator.com",
+  "match": [
+    "https://news.ycombinator.com/",
+    "https://news.ycombinator.com/news*"
+  ],
+  "designUrl": "https://news.ycombinator.com/",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 18,
+      "h": 18,
+      "place": {
+        "mode": "fixed",
+        "right": 20,
+        "bottom": 20
+      }
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "One copy in every row: the same part, once per row.\nFor: an action that belongs to each row of a list on the site.\nIn: a selector that matches one element in every row, and \"every row\" on.\nOut: one button per row. Each knows its row: row.id, row.text, row.index.\nWhen: the site lists things and each needs the same control, not for one tool about the whole list.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 16,
+      "h": 11
+    },
+    {
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call, each status line and any error.",
+      "x": 1,
+      "y": 14,
+      "w": 16,
+      "h": 3
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 19,
+      "id": "copyLink",
+      "type": "button",
+      "text": "Copy link",
+      "note": "One copy sits at the end of every story's title line. Go inside: it copies the address of that story's page.",
+      "w": 6,
+      "place": {
+        "mode": "in",
+        "anchor": "tr.athing .titleline",
+        "where": "end",
+        "each": true
+      },
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "copy",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "value": "https://news.ycombinator.com/item?id={{row.id}}",
+              "note": "Copies the address of this row's story page. {{row.id}} is the number of the story in the row this copy sits in."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "status",
+            "x": 600,
+            "y": 80,
+            "props": {
+              "text": "Copied the link of story {{row.id}}.",
+              "note": "A line in the status bar of the card, with the row's story number."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "done"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "copy",
+          "value": "https://news.ycombinator.com/item?id={{row.id}}",
+          "note": "Copies the address of this row's story page. {{row.id}} is the number of the story in the row this copy sits in.",
+          "node": "n1"
+        },
+        {
+          "do": "status",
+          "text": "Copied the link of story {{row.id}}.",
+          "note": "A line in the status bar of the card, with the row's story number.",
+          "node": "n2"
+        }
+      ]
+    }
+  ]
+}

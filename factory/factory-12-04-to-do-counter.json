@@ -1,0 +1,534 @@
+{
+  "title": "12.04 · To-do counter",
+  "description": "Pick a person and press Count: a badge says how many of their to-dos are done, a bar shows the share, and a table lists what is left.",
+  "note": "Chapter 12, Small complete tools. JSONPlaceholder (jsonplaceholder.typicode.com) is a free practice API with made-up people and to-dos, no key, no sign-in. Inside the button, one list goes two ways: a Filter keeps the done rows for a Count, another Filter keeps the rows still to do for the table. Multiply, Divide and Round turn the two counts into a percent for the bar.",
+  "group": "Factory 12 · Small complete tools",
+  "host": "https://example.com",
+  "path": "/banana/factory-12-04-to-do-counter",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "To-do counter: how much of a list is done.\nFor: the score of a list whose rows have a yes or no field.\nIn: the number of a person, picked in the dropdown.\nOut: done and total as numbers, the share as a bar, the rest as rows.\nWhen: a list has a done field and you want the score, not every row.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "whoLabel",
+      "type": "label",
+      "text": "Person number",
+      "note": "Says what the dropdown is for.",
+      "w": 6
+    },
+    {
+      "h": 1,
+      "x": 6,
+      "y": 9,
+      "id": "who",
+      "type": "dropdown",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10"
+      ],
+      "value": "1",
+      "remember": false,
+      "note": "Whose to-dos to count: one of ten made-up people.",
+      "w": 4
+    },
+    {
+      "h": 1,
+      "x": 11,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Count",
+      "style": "primary",
+      "note": "Go inside: one call, two Filters, two Counts and a little math feed the badge, the bar and the table.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 260,
+            "props": {
+              "target": "who",
+              "note": "The person number chosen in the dropdown."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://jsonplaceholder.typicode.com/todos?userId={{wire:w6}}",
+              "note": "Asks for the to-dos of that person. The answer is a list. Each row has \"completed\": true or false."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "where",
+            "x": 580,
+            "y": 240,
+            "props": {
+              "list": "{{wire:w7}}",
+              "field": "completed",
+              "op": "is",
+              "value": "true",
+              "note": "Keeps the rows that are done."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "where",
+            "x": 580,
+            "y": 400,
+            "props": {
+              "list": "{{wire:w8}}",
+              "field": "completed",
+              "op": "is",
+              "value": "false",
+              "note": "Keeps the rows that are still to do."
+            }
+          },
+          {
+            "id": "n5",
+            "kind": "set",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "target": "rest",
+              "value": "{{wire:w11}}",
+              "note": "The rows still to do, into the table."
+            }
+          },
+          {
+            "id": "n6",
+            "kind": "count",
+            "x": 840,
+            "y": 240,
+            "props": {
+              "list": "{{wire:w10}}",
+              "note": "How many are done."
+            }
+          },
+          {
+            "id": "n7",
+            "kind": "count",
+            "x": 840,
+            "y": 400,
+            "props": {
+              "list": "{{wire:w9}}",
+              "note": "How many there are in all."
+            }
+          },
+          {
+            "id": "n8",
+            "kind": "set",
+            "x": 1100,
+            "y": 80,
+            "props": {
+              "target": "score",
+              "value": "{{wire:w13}} of {{wire:w12}} done",
+              "note": "Both counts, into the badge."
+            }
+          },
+          {
+            "id": "n9",
+            "kind": "multiply",
+            "x": 1100,
+            "y": 240,
+            "props": {
+              "a": "{{wire:w14}}",
+              "b": "100",
+              "note": "The done count times 100."
+            }
+          },
+          {
+            "id": "n10",
+            "kind": "divide",
+            "x": 1360,
+            "y": 240,
+            "props": {
+              "a": "{{wire:w15}}",
+              "b": "{{wire:w16}}",
+              "note": "Divided by the count of all: the percent that is done."
+            }
+          },
+          {
+            "id": "n11",
+            "kind": "round",
+            "x": 1620,
+            "y": 240,
+            "props": {
+              "value": "{{wire:w17}}",
+              "note": "Rounds the percent to a whole number. With 20 to-dos it already is one. With 7 it would not be."
+            }
+          },
+          {
+            "id": "n12",
+            "kind": "set",
+            "x": 1880,
+            "y": 80,
+            "props": {
+              "target": "bar",
+              "value": "{{wire:w18}}",
+              "note": "The percent, into the bar."
+            }
+          },
+          {
+            "id": "n13",
+            "kind": "status",
+            "x": 2140,
+            "y": 80,
+            "props": {
+              "text": "Counted the to-dos of person {{wire:w19}}.",
+              "note": "Says whose to-dos were counted, in the status bar."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n5",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n5",
+              "done"
+            ],
+            "to": [
+              "n8",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n8",
+              "done"
+            ],
+            "to": [
+              "n12",
+              "run"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n12",
+              "done"
+            ],
+            "to": [
+              "n13",
+              "run"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "url"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n2",
+              "json"
+            ],
+            "to": [
+              "n3",
+              "list"
+            ]
+          },
+          {
+            "id": "w8",
+            "from": [
+              "n2",
+              "json"
+            ],
+            "to": [
+              "n4",
+              "list"
+            ]
+          },
+          {
+            "id": "w9",
+            "from": [
+              "n2",
+              "json"
+            ],
+            "to": [
+              "n7",
+              "list"
+            ]
+          },
+          {
+            "id": "w10",
+            "from": [
+              "n3",
+              "value"
+            ],
+            "to": [
+              "n6",
+              "list"
+            ]
+          },
+          {
+            "id": "w11",
+            "from": [
+              "n4",
+              "value"
+            ],
+            "to": [
+              "n5",
+              "value"
+            ]
+          },
+          {
+            "id": "w12",
+            "from": [
+              "n7",
+              "value"
+            ],
+            "to": [
+              "n8",
+              "value"
+            ]
+          },
+          {
+            "id": "w13",
+            "from": [
+              "n6",
+              "value"
+            ],
+            "to": [
+              "n8",
+              "value"
+            ]
+          },
+          {
+            "id": "w14",
+            "from": [
+              "n6",
+              "value"
+            ],
+            "to": [
+              "n9",
+              "a"
+            ]
+          },
+          {
+            "id": "w15",
+            "from": [
+              "n9",
+              "value"
+            ],
+            "to": [
+              "n10",
+              "a"
+            ]
+          },
+          {
+            "id": "w16",
+            "from": [
+              "n7",
+              "value"
+            ],
+            "to": [
+              "n10",
+              "b"
+            ]
+          },
+          {
+            "id": "w17",
+            "from": [
+              "n10",
+              "value"
+            ],
+            "to": [
+              "n11",
+              "value"
+            ]
+          },
+          {
+            "id": "w18",
+            "from": [
+              "n11",
+              "value"
+            ],
+            "to": [
+              "n12",
+              "value"
+            ]
+          },
+          {
+            "id": "w19",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n13",
+              "text"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "url",
+            "name": "Address"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://jsonplaceholder.typicode.com/todos?userId={{who}}",
+          "note": "Asks for the to-dos of that person. The answer is a list. Each row has \"completed\": true or false.",
+          "as": "go_n2",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "rest",
+          "value": "{{go_n2.json | where('completed', 'false')}}",
+          "note": "The rows still to do, into the table.",
+          "node": "n5"
+        },
+        {
+          "do": "set",
+          "target": "score",
+          "value": "{{(go_n2.json | where('completed', 'true')) | count}} of {{go_n2.json | count}} done",
+          "note": "Both counts, into the badge.",
+          "node": "n8"
+        },
+        {
+          "do": "set",
+          "target": "bar",
+          "value": "{{((((go_n2.json | where('completed', 'true')) | count) * 100) / (go_n2.json | count)) | round}}",
+          "note": "The percent, into the bar.",
+          "node": "n12"
+        },
+        {
+          "do": "status",
+          "text": "Counted the to-dos of person {{who}}.",
+          "note": "Says whose to-dos were counted, in the status bar.",
+          "node": "n13"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 18,
+      "y": 9,
+      "id": "score",
+      "type": "badge",
+      "text": "Not counted yet",
+      "tone": "green",
+      "note": "How many are done, out of how many.",
+      "w": 12
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "bar",
+      "type": "progress",
+      "value": 0,
+      "max": 100,
+      "showText": true,
+      "note": "The share that is done, as a percent from 0 to 100.",
+      "w": 30
+    },
+    {
+      "h": 8,
+      "x": 0,
+      "y": 13,
+      "id": "rest",
+      "type": "table",
+      "columns": [
+        {
+          "key": "title",
+          "title": "Still to do"
+        }
+      ],
+      "empty": "Nothing to show yet. Press Count.",
+      "note": "The to-dos that are not done yet.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 22,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call and any error.",
+      "w": 30
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+{
+  "title": "09.06 · Wait between two actions",
+  "description": "Press Start: the label says \"Steeping\", and 3 seconds later it says \"Ready\".",
+  "note": "Chapter 9, Doing things. Go inside the button. Wait sits between two Put into a part components and holds the second one back. Its Seconds is pinned as \"Seconds to wait\": select the button and change it from outside.",
+  "group": "Factory 09 · Doing things",
+  "host": "https://example.com",
+  "path": "/banana/factory-09-06-wait-between-two-actions",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 9
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Wait: a pause between two actions.\nFor: letting some time pass before the next component runs.\nIn: a number of seconds, typed.\nOut: \"done\" fires when the time is up.\nWhen: a message should stay a moment, not to wait for a call (a call's \"done\" already waits).",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 6
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 10,
+      "id": "start",
+      "type": "button",
+      "text": "Start",
+      "style": "primary",
+      "note": "Go inside: Put into a part, Wait, Put into a part. The pin \"Seconds to wait\" shows outside.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "set",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "tea",
+              "value": "Steeping the tea ...",
+              "note": "The first action: runs at once."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "wait",
+            "x": 600,
+            "y": 80,
+            "props": {
+              "seconds": 3,
+              "note": "Holds the next component back for 3 seconds."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "set",
+            "x": 880,
+            "y": 80,
+            "props": {
+              "target": "tea",
+              "value": "The tea is ready.",
+              "note": "The second action: runs when the wait is over."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "done"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "seconds",
+            "name": "Seconds to wait"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "set",
+          "target": "tea",
+          "value": "Steeping the tea ...",
+          "note": "The first action: runs at once.",
+          "node": "n1"
+        },
+        {
+          "do": "wait",
+          "seconds": 3,
+          "note": "Holds the next component back for 3 seconds.",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "tea",
+          "value": "The tea is ready.",
+          "note": "The second action: runs when the wait is over.",
+          "node": "n3"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 12,
+      "id": "tea",
+      "type": "label",
+      "text": "Press Start.",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Gets the first text at once and the second after the wait.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 14,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "w": 30,
+      "note": "Lists what ran and any error."
+    }
+  ]
+}

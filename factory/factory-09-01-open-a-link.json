@@ -1,0 +1,130 @@
+{
+  "title": "09.01 · Open a link",
+  "description": "Type the name of a thing and press Open: its Wikipedia article opens in a new tab.",
+  "note": "Chapter 9, Doing things. Go inside the button. Its \"clicked\" dot runs Open a link. The Address is typed up to \"/wiki/\", and a wire from the text box fills the gap after it. Nothing is called here: the browser just opens the address.",
+  "group": "Factory 09 · Doing things",
+  "host": "https://example.com",
+  "path": "/banana/factory-09-01-open-a-link",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 9
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Open a link: send the person to an address.\nFor: opening a web page or a mail address in a new tab.\nIn: an address. Here: a typed start, then the word from the box.\nOut: nothing to wire on. A new tab opens, and \"done\" fires.\nWhen: the next thing to do is on another page, not when you only need its data (call it, chapter 7).",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 6
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 10,
+      "id": "thing",
+      "type": "textbox",
+      "value": "Banana",
+      "placeholder": "A thing, like Banana",
+      "remember": false,
+      "note": "The word that ends the address. Go inside the button to see where it goes.",
+      "w": 16
+    },
+    {
+      "h": 1,
+      "x": 17,
+      "y": 10,
+      "id": "go",
+      "type": "button",
+      "text": "Open",
+      "style": "primary",
+      "note": "Go inside: \"clicked\" runs Open a link.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 240,
+            "props": {
+              "target": "thing",
+              "note": "The text box \"thing\". Its value dot gives the typed word."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "open",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "url": "https://en.wikipedia.org/wiki/{{wire:w2}}",
+              "note": "Opens the Wikipedia article named by the word, in a new tab."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "url"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "open",
+          "url": "https://en.wikipedia.org/wiki/{{thing}}",
+          "note": "Opens the Wikipedia article named by the word, in a new tab.",
+          "node": "n2"
+        }
+      ]
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 12,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "w": 30,
+      "note": "Says that a link was opened, or why it could not be."
+    }
+  ]
+}
