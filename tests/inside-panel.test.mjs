@@ -56,6 +56,11 @@ inside = Inside.connect(inside, ['r1', 'value'], ['n1', 'url'], { id: 'w2', at: 
 inside = Inside.connect(inside, ['n1', 'done'], ['n2', 'run'], { id: 'w3' });
 inside = Inside.connect(inside, ['n1', 'json.name'], ['n2', 'value'], { id: 'w4' });
 inside = Inside.connect(inside, ['n2', 'done'], ['n4', 'run'], { id: 'w5' });
+// A Copy whose "Or a path" is filled by a wire, a call to another site, and a call with no address.
+inside = Inside.addNode(inside, 'copy', { id: 'n5', x: 760, y: 480 });
+inside = Inside.connect(inside, ['n1', 'json.name'], ['n5', 'from'], { id: 'w6' });
+inside = Inside.addNode(inside, 'request', { id: 'n6', x: 320, y: 480, props: { url: 'https://api.example.com/people' } });
+inside = Inside.addNode(inside, 'request', { id: 'n7', x: 320, y: 620 });
 const plain = {
   title: 'Panel page', host: BUILDER, path: '/banana/panel', theme: 'light', grid: 24, version: '0.0.0',
   components: [
@@ -312,6 +317,27 @@ try {
   got = await lastApplied();
   yes('Script has a code box where Tab indents and stays in the box', got.key === 'field:n4:code' && nodeIn(got.inside, 'n4').props.code === '  return 1;' && await evaluate(sid, `document.activeElement.dataset.field === 'code'`), JSON.stringify(nodeIn(got.inside, 'n4').props.code));
 
+  // ---- a field a wire fills, calls that can't be made, keys ----
+  await evaluate(sid, `InsideView.select('n5')`);
+  const wiredField = await evaluate(sid, `(() => { const m = ${P('.ip-more')}; const chip = m.querySelector('[data-field="from"] .ip-chip'); return { chip: chip && chip.textContent, boxes: m.querySelectorAll('input[data-field="from"]').length, raw: m.textContent.includes('wire:') }; })()`);
+  yes('a field a wire fills shows where the value comes from, with no box to type over it', wiredField.chip === 'Call an API · json.name' && wiredField.boxes === 0 && !wiredField.raw, JSON.stringify(wiredField));
+  await evaluate(sid, `InsideView.select('n6')`);
+  await click(sid, P('.ip-testbtn'));
+  await until(sid, `!!${P('.ip-err')}`);
+  const noBridge = { err: await text('.ip-err'), stored: await evaluate(sid, `state.tests.has('inside:button1:n6')`), badge: await evaluate(sid, `!!${P('.ip-badge')}`) };
+  yes('a call to another site without the bridge says so in red and stores nothing', /bridge/.test(noBridge.err || '') && !noBridge.stored && !noBridge.badge, JSON.stringify(noBridge));
+  await evaluate(sid, `InsideView.select('n7')`);
+  await click(sid, P('.ip-testbtn'));
+  yes('a call with no address asks for one', await text('.ip-err') === 'Fill in the address first.', await text('.ip-err'));
+  await evaluate(sid, `(window.__keys = [], document.addEventListener('keydown', (ev) => window.__keys.push(ev.key)), true)`);
+  await click(sid, P('textarea.ip-note'));
+  for (const [key, vk] of [['Backspace', 8], ['Delete', 46], ['a', 65], ['Escape', 27]]) {
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key.length === 1 ? 'KeyA' : key, windowsVirtualKeyCode: vk }, sid);
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key.length === 1 ? 'KeyA' : key, windowsVirtualKeyCode: vk }, sid);
+  }
+  const keys = await evaluate(sid, `({ seen: window.__keys.join(), inBox: ${R}.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA' })`);
+  yes('Delete, Backspace and Esc typed in a box stay in the panel (Esc leaves the box); other keys pass', keys.seen === 'a' && !keys.inBox, JSON.stringify(keys));
+
   // ---- a wire ----
   await evaluate(sid, `__selectWire('w4')`);
   const wireLook = { from: await text('.ip-from .ip-value'), carries: await text('.ip-carries .ip-value'), to: await text('.ip-to .ip-value') };
@@ -328,6 +354,11 @@ try {
   yes('...and the keys, with Ctrl', help.keys.includes('Ctrl Z') && help.keys.includes('Ctrl Shift Z') && help.keys.includes('Delete') && help.keys.includes('Esc'), help.keys);
   await shot('help');
   await click(sid, P('.ip-tab[data-tab="details"]'));
+
+  // ---- the page's own inside ----
+  await evaluate(sid, `InsideView.open('@page')`);
+  yes('the page itself: its title, "This page", and no problems', await text('.ip-title') === 'Panel page' && await text('.ip-tag') === 'This page' && await text('.ip-problems .ip-hint') === 'No problems here.', `${await text('.ip-title')} / ${await text('.ip-tag')}`);
+  await evaluate(sid, `InsideView.open('button1')`);
 
   // ---- closing ----
   await evaluate(sid, `InsideView.close()`);

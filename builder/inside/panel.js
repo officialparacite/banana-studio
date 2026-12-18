@@ -92,6 +92,14 @@
     }
     const body = el('div', 'ip-body');
     wrap.append(tabs, body);
+    // Keys typed in a box here are for the box: Delete must not remove a component on the
+    // canvas, and Esc leaves the box instead of leaving the inside.
+    wrap.addEventListener('keydown', (ev) => {
+      const t = ev.target;
+      if (!t || !t.matches || !t.matches('input, textarea, select')) return;
+      if (ev.key === 'Escape') { t.blur(); ev.stopPropagation(); }
+      else if (ev.key === 'Delete' || ev.key === 'Backspace') ev.stopPropagation();
+    });
     root.append(wrap);
     if (tab === 'help') drawHelp(body);
     else drawDetails(body, owner);
