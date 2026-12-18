@@ -190,7 +190,7 @@ try {
     && (await req('PUT', '/api/pages/nope/group', { headers: API, body: '{"group":"a"}' })).status === 404 && (await req('PUT', '/api/pages/new-one/group', { body: '{"group":"a"}' })).status === 403);
 
   // The Factory presets: copied in on the first start, a deleted one stays deleted, and restore brings it back.
-  yes('without a factory/ folder the server starts with no presets, and restore has nothing to bring back', !JSON.parse((await req('GET', '/api/pages', { headers: API })).text).pages.some((q) => q.group === 'Factory') && !fs.existsSync(path.join(tmp, 'factory')) && !fs.existsSync(path.join(tmp, 'pages/factory-01-hello.json'))
+  yes('without a factory/ folder the server starts with no presets, and restore has nothing to bring back', !JSON.parse((await req('GET', '/api/pages', { headers: API })).text).pages.some((q) => String(q.group || '').startsWith('Factory')) && !fs.existsSync(path.join(tmp, 'factory')) && !fs.readdirSync(path.join(tmp, 'pages')).some((f) => f.startsWith('factory-'))
     && (await req('POST', '/api/factory/restore', { headers: API })).text === '{"restored":[]}');
   const restart = async () => {
     server.kill('SIGTERM');
@@ -210,9 +210,13 @@ try {
   const presets = fs.readdirSync(path.join(tmp, 'factory')).filter((f) => f.endsWith('.json'));
   const shipped = fs.existsSync(path.join(ROOT, 'factory')) ? fs.readdirSync(path.join(ROOT, 'factory')).filter((f) => f.endsWith('.json')) : [];
   const listedNow = JSON.parse((await req('GET', '/api/pages', { headers: API })).text).pages;
-  yes('the Factory presets are there on the first start, in the Factory group, with no problems, and their library too', presets.length === shipped.length + 2 && shipped.length >= 1 && presets.every((f) => listedNow.some((q) => q.name === f.slice(0, -5) && q.group === 'Factory' && q.errors.length === 0))
+  // Each preset names its own group in its file ("Factory 03 · ..."), and the copy keeps it.
+  const groupIn = (f) => JSON.parse(fs.readFileSync(path.join(tmp, 'factory', f), 'utf8')).group;
+  yes('the Factory presets are there on the first start, each in the group its own file names, with no problems, and their library too', presets.length === shipped.length + 2 && shipped.length >= 1 && presets.every((f) => listedNow.some((q) => q.name === f.slice(0, -5) && q.group === groupIn(f) && q.group.startsWith('Factory') && q.errors.length === 0))
     && fs.existsSync(path.join(tmp, 'libs/wordtools.js')) && JSON.parse(fs.readFileSync(path.join(tmp, 'libs/libs.json'), 'utf8'))['wordtools.js'].source === 'Banana Studio (a Factory preset)'
-    && JSON.parse(fs.readFileSync(path.join(tmp, 'pages/.factory.json'), 'utf8')).installed.length === presets.length, listedNow.filter((q) => q.group === 'Factory').map((q) => `${q.name}: ${q.errors.length}`).join(' | '));
+    && JSON.parse(fs.readFileSync(path.join(tmp, 'pages/.factory.json'), 'utf8')).installed.length === presets.length, listedNow.filter((q) => String(q.group || '').startsWith('Factory')).map((q) => `${q.name} [${q.group}]: ${q.errors.length}`).join(' | '));
+  yes('...the copies are the shipped files byte for byte, in more than one chapter group', shipped.every((f) => fs.readFileSync(path.join(tmp, 'pages', f)).equals(fs.readFileSync(path.join(ROOT, 'factory', f))))
+    && new Set(shipped.map(groupIn)).size > 1 && shipped.every((f) => /^Factory \d\d · \S/.test(groupIn(f))), [...new Set(shipped.map(groupIn))].join(' | '));
   await req('DELETE', '/api/pages/factory-90-api', { headers: API });
   await restart();
   yes('a preset the user deleted stays deleted after a restart', !fs.existsSync(path.join(tmp, 'pages/factory-90-api.json')) && fs.existsSync(path.join(tmp, 'pages/factory-91-tables.json')));
@@ -221,6 +225,25 @@ try {
   yes('Bring back the Factory presets puts back deleted ones and leaves changed ones alone', restored.status === 200 && JSON.stringify(JSON.parse(restored.text).restored) === '["factory-90-api"]'
     && fs.existsSync(path.join(tmp, 'pages/factory-90-api.json')) && fs.readFileSync(path.join(tmp, 'pages/factory-91-tables.json'), 'utf8').includes('My own words'), restored.text);
   yes('...and needs the builder header', (await req('POST', '/api/factory/restore')).status === 403);
+  // Many presets: sixty more in three chapters, all deleted and brought back in one go.
+  const many = [];
+  for (let i = 0; i < 60; i++) {
+    const m = preset(92 + (i % 3), `many-${String(i).padStart(2, '0')}`);
+    m.page.group = `Factory ${92 + (i % 3)} · Many`;
+    many.push(m);
+    fs.writeFileSync(path.join(tmp, 'factory', `${m.name}.json`), JSON.stringify(m.page, null, 2) + '\n');
+  }
+  const t0 = Date.now();
+  const first = JSON.parse((await req('POST', '/api/factory/restore', { headers: API })).text).restored;
+  const took = Date.now() - t0;
+  const manyListed = JSON.parse((await req('GET', '/api/pages', { headers: API })).text).pages;
+  yes('sixty more presets are copied in well under a second, each into its own chapter group', first.length === 60 && took < 1000 && many.every((m) => manyListed.some((q) => q.name === m.name && q.group === m.page.group)), `${first.length} copied in ${took} ms`);
+  for (const m of many.slice(0, 5)) await req('DELETE', `/api/pages/${m.name}`, { headers: API });
+  await restart();
+  const manyGone = many.slice(0, 5).filter((m) => !fs.existsSync(path.join(tmp, 'pages', `${m.name}.json`))).length;
+  const back = JSON.parse((await req('POST', '/api/factory/restore', { headers: API })).text).restored;
+  yes('...the deleted ones stay deleted after a restart, and bringing back puts back only those, in their groups', manyGone === 5 && JSON.stringify(back) === JSON.stringify(many.slice(0, 5).map((m) => m.name).sort())
+    && many.slice(0, 5).every((m) => JSON.parse(fs.readFileSync(path.join(tmp, 'pages', `${m.name}.json`), 'utf8')).group === m.page.group), `${manyGone} gone, back: ${back.join()}`);
 
   // The practice site: made-up people and tickets, for trying pages without a real site.
   const pj = async (method, p2, o) => { const r = await req(method, p2, o); let j = null; try { j = JSON.parse(r.text); } catch (e) { /* html */ } return { ...r, json: j }; };

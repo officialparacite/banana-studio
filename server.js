@@ -218,8 +218,10 @@ async function fetchLib(runtime, address) {
 }
 
 // ---------- the Factory presets ----------
-// Pages that come with Banana Studio (the factory/ folder, group "Factory"). They are copied
-// into pages/ once and are then the user's own: edited, exported or deleted like any page.
+// Pages that come with Banana Studio (the factory/ folder: factory-CC-NN-slug.json, many small
+// ones in chapters). Each file names its own group ("Factory CC · Chapter"), and a preset is
+// copied byte for byte, so the copy sits in that group. They are copied into pages/ once and are
+// then the user's own: edited, exported or deleted like any page.
 // A deleted preset stays deleted, until "Bring back the Factory presets" (restore).
 
 const FACTORY = path.join(ROOT, 'factory');
@@ -227,16 +229,19 @@ const factoryNoteFile = path.join(PAGES, '.factory.json');
 function installFactory({ restore = false } = {}) {
   let files = [];
   try { files = fs.readdirSync(FACTORY).filter((f) => f.endsWith('.json') && NAME_RE.test(f.slice(0, -5))); } catch (e) { return []; }
-  let installed = [];
-  try { installed = JSON.parse(fs.readFileSync(factoryNoteFile, 'utf8')).installed || []; } catch (e) { /* first start */ }
+  // The presets copied so far, by name. One that is on this list and not in pages/ was deleted.
+  let before = [];
+  try { before = JSON.parse(fs.readFileSync(factoryNoteFile, 'utf8')).installed; } catch (e) { /* first start */ }
+  const installed = new Set(Array.isArray(before) ? before.filter((n) => typeof n === 'string') : []);
+  const have = new Set(fs.readdirSync(PAGES));
   const added = [];
   for (const f of files.sort()) {
     const name = f.slice(0, -5);
-    if (!fs.existsSync(pageFile(name)) && (restore || !installed.includes(name))) {
+    if (!have.has(f) && (restore || !installed.has(name))) {
       fs.copyFileSync(path.join(FACTORY, f), pageFile(name));
       added.push(name);
     }
-    if (!installed.includes(name)) installed.push(name);
+    installed.add(name);
   }
   // The libraries the presets use.
   try {
@@ -249,7 +254,7 @@ function installFactory({ restore = false } = {}) {
       writeAtomic(libsIndexFile, JSON.stringify(index, null, 2) + '\n');
     }
   } catch (e) { /* no libraries shipped */ }
-  writeAtomic(factoryNoteFile, JSON.stringify({ installed }, null, 2) + '\n');
+  writeAtomic(factoryNoteFile, JSON.stringify({ installed: [...installed] }, null, 2) + '\n');
   return added;
 }
 
