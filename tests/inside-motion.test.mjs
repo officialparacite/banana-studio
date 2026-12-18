@@ -180,6 +180,9 @@ const ALL_EVENTS = [
   ['inside:step', { node: 'nope', phase: 'end', ok: false, error: 'x' }], ['inside:step', {}], ['inside:refused', { text: 'no' }], ['inside:close', { owner: 'b1' }],
 ];
 const round = (n) => Math.round(n * 100) / 100;
+// "As it was" for a node: no glow of motion's left. With the canvas's own style (builder/inside/inside.css) a node
+// at rest has that style's soft shadow; on a bare page it has none.
+const atRest = (shadow) => shadow === 'none' || shadow === 'rgba(11, 13, 16, 0.34) 0px 3px 12px 0px';
 
 try {
   const tab = await openTab(`${BUILDER}/`);
@@ -315,7 +318,7 @@ try {
   yes('step end, failed: the node shakes 6 px to each side, three times', Math.min(...xs) <= -4 && Math.max(...xs) >= 4 && Math.min(...xs) >= -6.01 && Math.max(...xs) <= 6.01 && swings === 6 && failed.frames.filter((f) => f.x !== 0).every((f) => f.t < 560),
     `from ${round(Math.min(...xs))} to ${round(Math.max(...xs))} px, ${swings} swings`);
   const redFor = failed.frames.filter((f) => f.glow.includes('rgb(255, 107, 107)')).map((f) => f.t);
-  yes('...glows red for about a second, then is as it was (same left and top, no style left)', redFor.length > 20 && redFor[0] < 40 && Math.max(...redFor) >= 900 && failed.frames[failed.frames.length - 1].glow === 'none' && failed.at === '300px,60px' && failed.style === '|',
+  yes('...glows red for about a second, then is as it was (same left and top, no style left)', redFor.length > 20 && redFor[0] < 40 && Math.max(...redFor) >= 900 && atRest(failed.frames[failed.frames.length - 1].glow) && failed.at === '300px,60px' && failed.style === '|',
     `red from ${redFor[0]} to ${Math.max(...redFor)} ms, ${failed.at}, style "${failed.style}"`);
 
   // ---- 10. refused: the live wire's end shakes once ----
@@ -349,7 +352,7 @@ try {
   const odd = calm.seen.filter((line) => !line.endsWith(' fx=0 root=true/1 moved=0'));
   yes('reduced motion: no zoom, no travel, no shake, no extra element, in any frame', calm.seen.length > 40 && odd.length === 0 && calm.wire === '1', `${calm.seen.length} looks, odd: ${odd.slice(0, 3).join(' ; ') || 'none'}`);
   yes('...but states still show at once: the running glow, and red for a failed step (gone a second later)', calm.glowAtOnce.includes('rgb(61, 90, 128)') && calm.glowGone === 'none' && calm.redAtOnce.includes('rgb(255, 107, 107)')
-    && calm.redStays.includes('rgb(255, 107, 107)') && calm.redGone === 'none', `${calm.glowAtOnce} | ${calm.redAtOnce} | then ${calm.redGone}`);
+    && calm.redStays.includes('rgb(255, 107, 107)') && atRest(calm.redGone), `${calm.glowAtOnce} | ${calm.redAtOnce} | then ${calm.redGone}`);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, sid);
   const follows = await run(`const was = InsideMotion.reduce(null); T.build(); T.send('inside:open', { owner: 'b1', fromRect: { left: 500, top: 300, width: 100, height: 40 } }); return { was, none: T.matrix(T.root()).none };`);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] }, sid);
@@ -364,7 +367,7 @@ try {
       T.send('inside:step', { node: 'n2', phase: 'end', ok: false }); out.red = getComputedStyle(n2).boxShadow; T.send('inside:refused', { text: 'no' }); T.send('inside:wire-removed', { wire: 'w2' });
       out.fx = T.fx(); out.still = T.matrix(T.root()).none && T.matrix(T.node('n3')).none; await new Promise((r) => setTimeout(r, 1150)); out.redGone = getComputedStyle(n2).boxShadow; T.send('inside:close', { owner: 'b1' });
     } finally { window.gsap = keep; } return out;`);
-  yes('without GSAP nothing moves and nothing breaks, and the glow and the red still show', bare.glow.includes('rgb(61, 90, 128)') && bare.red.includes('rgb(255, 107, 107)') && bare.redGone === 'none' && bare.fx === 0 && bare.still === true && tab.errors.length === 0,
+  yes('without GSAP nothing moves and nothing breaks, and the glow and the red still show', bare.glow.includes('rgb(61, 90, 128)') && bare.red.includes('rgb(255, 107, 107)') && atRest(bare.redGone) && bare.fx === 0 && bare.still === true && tab.errors.length === 0,
     JSON.stringify(bare) + ' ' + tab.errors.join(' | '));
   await evaluate(sid, 'T.build()');
 

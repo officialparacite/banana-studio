@@ -213,11 +213,12 @@ try {
   };
 
   // ---- without the canvas ----
-  const alone = await evaluate(sid, `(() => { const box = document.createElement('div'); box.id = 'inside'; box.innerHTML = '<div class="in-right"></div>'; document.getElementById('main').append(box);
+  // The real canvas is loaded in the builder: it is set aside for this check, and put back after it.
+  const alone = await evaluate(sid, `(() => { const real = window.InsideView; delete window.InsideView; const box = document.createElement('div'); box.id = 'inside'; box.innerHTML = '<div class="in-right"></div>'; document.getElementById('main').append(box);
     box.dispatchEvent(new CustomEvent('inside:open', { bubbles: true, detail: { owner: 'button1' } }));
     box.dispatchEvent(new CustomEvent('inside:select', { bubbles: true, detail: { nodes: ['n1'], wire: null } }));
     InsidePanel.draw();
-    const kids = box.querySelector('.in-right').childNodes.length; box.remove(); return { kids, view: typeof window.InsideView }; })()`);
+    const kids = box.querySelector('.in-right').childNodes.length; box.remove(); const out = { kids, view: typeof window.InsideView }; if (real) window.InsideView = real; return out; })()`);
   yes('without InsideView the panel draws nothing and throws nothing', alone.view === 'undefined' && alone.kids === 0 && tab.errors.length === 0, JSON.stringify(alone) + ' ' + tab.errors.join(' | ').slice(0, 200));
 
   // ---- nothing selected ----

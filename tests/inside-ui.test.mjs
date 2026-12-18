@@ -159,6 +159,9 @@ function finish(code) {
 const dotQ = (node, dir, port) => `document.querySelector('.in-dot[data-node="${node}"][data-dir="${dir}"][data-port="${port}"]')`;
 const boxQ = (node, field) => `document.querySelector('.in-box[data-node="${node}"][data-field="${field}"]')`;
 const nodeQ = (node) => `document.querySelector('.in-node[data-node="${node}"]:not(.in-edge)')`;
+// With motion loaded (builder/inside/motion.js) the inside grows out of the part for a third of a second:
+// sizes and places are right once that is over.
+const settled = () => until(`(() => { const cs = getComputedStyle(document.getElementById('inside')); return (cs.transform === 'none' || cs.transform === 'matrix(1, 0, 0, 1, 0, 0)') && cs.opacity === '1'; })()`, 3000);
 const insideNow = () => evaluate('JSON.stringify(InsideView.inside())').then((t) => JSON.parse(t));
 const saved = (name, fn) => untilNode(() => fn(readPage(name)));
 // Part C's one-line hooks in builder.js (not in this branch): stepRan, and a refresh after undo / redo.
@@ -193,6 +196,7 @@ try {
   // ---- open and close ----
   yes('InsideView is there, closed', await evaluate(`!!window.InsideView && InsideView.isOpen() === null && document.getElementById('inside').hidden`));
   await evaluate(`InsideView.open('look')`);
+  await settled();
   const frame = await evaluate(`(() => { const r = document.getElementById('inside').getBoundingClientRect(); const m = document.getElementById('main').getBoundingClientRect();
     return { open: InsideView.isOpen(), body: document.body.classList.contains('inside-open'), covers: Math.abs(r.width - m.width) < 2 && Math.abs(r.height - m.height) < 2 && r.width > 0,
       stage: getComputedStyle(document.querySelector('#main > section.center')).display, bg: getComputedStyle(document.querySelector('.in-canvas')).backgroundColor,
@@ -209,6 +213,7 @@ try {
   await press('Escape');
   yes('Esc closes, the outside shows again, insideClosed is called', await until(`InsideView.isOpen() === null && !document.body.classList.contains('inside-open') && getComputedStyle(document.querySelector('#main > section.center')).display !== 'none' && __closed[0] === 'look'`));
   await evaluate(`InsideView.open('look')`);
+  await settled();
 
   // ---- adding from the palette ----
   await click(await pos(`document.querySelector('.in-pitem[data-kind="request"]')`), 2);
@@ -218,6 +223,7 @@ try {
   const drop = { x: view.x + view.w * 0.62, y: view.y + view.h * 0.62 };
   await drag(await pos(`document.querySelector('.in-pitem[data-kind="open"]')`), drop, 12);
   const opened = await until(`(() => { const n = InsideView.inside().nodes.find((x) => x.kind === 'open'); if (!n) return null;
+    const t = getComputedStyle(${nodeQ('n2')}).transform; if (t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)') return null; // motion's pop-in is still on
     const r = ${nodeQ('n2')}.getBoundingClientRect(); return { id: n.id, left: r.left, top: r.top }; })()`);
   yes('dragging a palette row onto the canvas adds it where it is dropped', opened && opened.id === 'n2' && Math.abs(opened.left - (drop.x - 20)) < 4 && Math.abs(opened.top - (drop.y - 16)) < 4, JSON.stringify({ opened, drop }));
 
@@ -309,6 +315,7 @@ try {
   await evaluate(`InsideView.close(), true`);
   const errors2 = await openBuilder('see-boss');
   await evaluate(`InsideView.open('boss')`);
+  await settled();
   yes('a built flow shows: the ref, the call, the link, and four wires', await until(`document.querySelectorAll('.in-node:not(.in-edge)').length === 3 && document.querySelectorAll('path.in-wire').length === 4`));
   yes('...the reference is a dashed box with its part\'s name', await evaluate(`(() => { const e = ${nodeQ('r1')}; return e.classList.contains('dashed') && getComputedStyle(e).borderTopStyle === 'dashed' && e.querySelector('.in-title').textContent === 'alias'; })()`));
   yes('...the call\'s address holds a pill with the value now', await evaluate(`${boxQ('n1', 'url')}.querySelector('.in-hole')?.textContent === 'samr'`));
@@ -357,6 +364,7 @@ try {
   await click(await pos(`[...document.querySelectorAll('.in-corner button')].find((b) => b.textContent === 'Fit')`));
   const fitted = await evaluate(`InsideView._debug().view`);
   await evaluate(`InsideView.close(), InsideView.open('boss'), true`);
+  await settled();
   const back = await evaluate(`InsideView._debug().view`);
   yes('the canvas remembers its pan and zoom per part', ['x', 'y', 'z'].every((k) => back[k] === fitted[k]) && !!(await evaluate(`localStorage.getItem('banana:inside-view:see-boss:boss')`)), JSON.stringify({ back, fitted }));
   await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: mid.y, deltaX: 30, deltaY: 50 }, sid);
