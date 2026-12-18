@@ -102,7 +102,11 @@ To use it, give a page the builder's own address as its site (`"host": "http://1
 
 ## Factory presets
 
-`factory/` holds the pages that come with Banana Studio. On its first start the server copies them into `pages/`, in the **Factory** group; from then on they are yours to change, export or delete. A preset you delete stays deleted; **Help** → **Bring back the Factory presets** puts back the deleted ones and leaves the rest alone. For now there is one small preset, `01 · Hello`, which calls the practice site.
+`factory/` holds the pages that come with Banana Studio: many small presets, one idea each, in chapters (parts and looks, events, values and wires, math, logic, text, calls, lists and tables, doing things, script, parts on an existing site, small complete tools). Each one starts with a card that says what it is for, what goes in, what comes out and when to use it. Open one, press Run, and go inside its parts.
+
+On its first start the server copies them into `pages/`, each in its chapter's group (`Factory 07 · Calls`); from then on they are yours to change, export or delete. A preset you delete stays deleted; **Help** → **Bring back the Factory presets** puts back the deleted ones and leaves the rest alone.
+
+The presets call public practice sites that need no key and no sign-in. `npm run endpoints` tries each of those addresses live. The files are written by the makers in `factory/src/` (`node factory/src/make.js` rewrites them all), so change a maker, not a preset's file.
 
 ## Building pages with an agent
 
@@ -117,6 +121,7 @@ npm test
 runs three files, each of which also runs alone:
 
 - `node tests/logic.test.mjs`: the runtime's helpers, page checks, the checker, the skill's claims, and the export, in Node.
+- `node tests/factory.test.mjs`: the Factory presets: every one passes `factory/src/verify.js`, names and groups by chapter, the intro card, what they cover, the sites they call, and that the makers write the files byte for byte. No internet.
 - `node tests/server.test.mjs`: the server from a throwaway copy on a free port: its safety checks, the pages API, libraries, the Factory presets, the practice site.
 - `node tests/browser.test.mjs`: the builder end to end in its own headless Chrome (it needs Google Chrome; set `CHROME` to its path when it isn't in /Applications), with real mouse and key events, against stand-in sites the test starts itself.
 

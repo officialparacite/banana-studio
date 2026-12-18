@@ -4,7 +4,8 @@
 //   - Inside.problems(page) is empty, and compiling it again changes nothing
 //   - the checker (lib/check.js, as check-page --strict) has no PROBLEM and no LOOK AT
 //   - the file is factory-CC-NN-slug.json, the title starts "CC.NN · ", the group "Factory CC · "
-//   - a page of its own sits at https://example.com/banana/<file>; a site page has host, match, designUrl
+//   - a page of its own sits at https://example.com/banana/<file>; a site page has host, match, designUrl,
+//     and each of its parts has a place on the site or sits in a panel that has one
 //   - the page has a description and a note; every part has a note; every component inside has one
 //   - the intro card is there: a first line, then For, In, Out, When
 //   - components inside don't sit on each other (260 apart in a row, or 140 apart between rows)
@@ -51,6 +52,10 @@ function look(name, text) {
   if (page.kind === 'site') {
     if (page.path) bad.push('a site page has no path');
     if (!/^https:\/\//.test(page.host || '') || !Array.isArray(page.match) || !page.match.length || !/^https:\/\//.test(page.designUrl || '')) bad.push('a site page needs host, match and designUrl');
+    // On a site every part says where it goes, or sits in a panel or group box that does.
+    const boxes = parts.filter((c) => c.type === 'panel' || c.type === 'groupbox');
+    const boxed = (c) => boxes.some((b) => b !== c && c.x >= b.x && c.y >= b.y && c.x + c.w <= b.x + b.w && c.y + c.h <= b.y + b.h);
+    for (const c of parts) if (!c.place && !boxed(c)) bad.push(`part "${c.id}" has no place on the site`);
   } else if (page.host !== 'https://example.com' || page.path !== `/banana/${name}`) bad.push('the page is not at https://example.com/banana/<file>');
   for (const k of ['description', 'note']) if (!filled(page[k])) bad.push(`the page has no ${k}`);
 
