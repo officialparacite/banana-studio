@@ -1,21 +1,23 @@
 # Values inside `{{ }}`
 
-Any text in a part or step can hold `{{ ... }}`. It is worked out when shown or when the step runs. There is no JavaScript in here (use a `code` step for that): it is a small, safe language of paths, sums and filters.
+**Wires write these for you.** When a value is wired into a field, `compile` puts the right `{{ ... }}` there, and a value component (Add, Join text, Filter, Match and the others) becomes one of the filters below. So most pages need nothing from this file. Read it when you type a value by hand into a text (typed `{{ }}` values still work in every text, next to wired gaps), when you read what `compile` wrote, or when you try a value with `tools/try.js`.
+
+Any text in a part or in a component's field can hold `{{ ... }}`. It is worked out when shown or when the action runs. There is no JavaScript in here (use a Script component for that): it is a small, safe language of paths, sums and filters.
 
 ## Paths
 
 | Write | Get |
 |---|---|
 | `{{alias}}` | the value of the part with id `alias` |
-| `{{person.json.name}}` | a field of a call's answer kept as `person` |
+| `{{person.json.name}}` | a field of a call's answer kept as `person` (the call's Answer name; without one, compile names it after the part and the component: `go_n1`) |
 | `{{person.status}}`, `{{person.ok}}`, `{{person.headers.content-type}}`, `{{person.text}}`, `{{person.ms}}` | the rest of an answer |
 | `{{rows[0].name}}`, `{{data["odd key"]}}` | list items and odd field names |
 | `{{team.selected.alias}}` | the clicked row of the table `team` |
-| `{{found}}` | a name kept by a `keep`, `read`, `code` or `each` step |
+| `{{found}}` | a name kept by Remember, Read from the site or Script (their name field), or by an old For each step |
 | `{{now}}`, `{{today}}` | the time (milliseconds) and the date (`2026-01-31`) |
 | `{{site.url}}`, `{{site.host}}`, `{{site.path}}`, `{{site.parts[1]}}`, `{{site.query.q}}`, `{{site.hash}}`, `{{site.title}}` | the page's own address in pieces (useful on site pages) |
 | `{{row.text}}`, `{{row.cells[0]}}`, `{{row.index}}`, `{{row.link}}`, `{{row.id}}`, `{{row.data.x}}` | the row a per-row part sits in (site pages) |
-| `{{item}}`, `{{index}}` | inside a `each` step (or the name its `as` gives) |
+| `{{item}}`, `{{index}}` | inside an old For each step (or the name its `as` gives) |
 
 A missing path gives nothing (an empty text), never an error.
 
@@ -67,7 +69,7 @@ Chain them left to right: `{{items | where('state', 'open') | pick('name') | joi
 | `unique` | drop repeats |
 | `pick('field')` | one field from each item |
 | `where('field')`, `where('field', value)` | items whose field is set, or equals the value (`7` and `'7'` count as equal) |
-| `where('field', value, 'gt')` | items whose field compares to the value another way: `is`, `isnt`, `gt`, `lt`, `gte`, `lte`, `contains`, `lacks` (the If step's checks) |
+| `where('field', value, 'gt')` | items whose field compares to the value another way: `is`, `isnt`, `gt`, `lt`, `gte`, `lte`, `contains`, `lacks` (the checks of If) |
 | `slice(start, end)` | part of a list or text |
 | `join(', ')` | a list into one text |
 | `split(',')` | a text into a list (pieces trimmed, empty ones dropped) |
@@ -81,6 +83,10 @@ Chain them left to right: `{{items | where('state', 'open') | pick('name') | joi
 | `date('DD MMM YYYY HH:mm')` | format a time or date: `YYYY`, `MMM`, `MM`, `DD`, `HH`, `mm`, `ss` |
 | `ago` | "5 minutes ago", "in 2 days" |
 | `addDays(n)`, `addHours(n)`, `addMinutes(n)` | move a time; follow with `date(...)` to show it |
+
+<!-- made:filters -->
+All 40 filters: `number`, `string`, `json`, `trim`, `lower`, `upper`, `length`, `count`, `first`, `last`, `keys`, `sum`, `average`, `min`, `max`, `round`, `fixed`, `floor`, `ceil`, `abs`, `sort`, `reverse`, `unique`, `pick`, `where`, `slice`, `join`, `split`, `lines`, `replace`, `glue`, `match`, `contains`, `csv`, `default`, `date`, `ago`, `addDays`, `addHours`, `addMinutes`.
+<!-- /made:filters -->
 
 Handy combinations:
 

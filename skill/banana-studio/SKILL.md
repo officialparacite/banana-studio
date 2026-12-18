@@ -1,165 +1,177 @@
 ---
 name: banana-studio
-description: Build, change or debug Banana Studio pages - small web tools made from ready-made parts (text boxes, buttons, tables...) wired to a site's APIs and exported as Tampermonkey userscripts, either as a page of its own or as parts placed on an existing site. Use when the user asks for a Banana Studio page, script or preset, a userscript or Tampermonkey tool for a site they are signed in to, a button or panel added to an existing site, or to fix a Banana Studio page that fails its checks or misbehaves. Covers the page file format, every component and step, values in double braces, Run JavaScript steps, parts on a site, wiring calls found in Kiro Recorder recordings, checking a page, and showing it in the builder.
-version: 1.0.0
-tags:
-- skill
-- banana-studio
-- userscript
-- tampermonkey
+description: Build, change or debug Banana Studio pages. Banana Studio is a drag-and-drop builder of small web tools (text boxes, buttons, tables and other parts) that call web APIs and export as Tampermonkey userscripts. Each part has an outside (how it looks) and an inside (components joined by wires that say what happens). Use when the user asks for a Banana Studio page, tool or preset, a userscript or Tampermonkey tool built from parts, a button or panel added to an existing site, or to fix a page that fails its checks or misbehaves. Covers the page file, every outside part, every inside component, wires and gaps, the problems compile reports, typed values in double braces, parts on a site, the checker and the kit, and fourteen run recipes.
 ---
 
-# Banana Studio: building pages for someone
+# Banana Studio
 
-Banana Studio turns a page file (`pages/<name>.json`) into one Tampermonkey userscript. The user designs pages by dragging parts in a builder at http://127.0.0.1:7788; you can make and change the same pages by editing their files. The builder shows a file change within a second.
+Banana Studio is a builder of small web tools. A person drags parts onto a grid (text boxes, buttons, tables, labels), wires what each part does, tries it with real calls, and exports the page as one Tampermonkey userscript. The exported page runs in their browser with the sign-ins they already have there. It needs no server.
 
-Two kinds of page:
+A page is one JSON file, `pages/<name>.json`, in the Banana Studio folder (the one with `server.js`). You build pages by writing a small Node script that makes that file with the product's own model. The builder shows the file as soon as it changes.
 
-- **A page of its own**: it takes over a made-up address on a real site (`https://example.com/banana/my-tool`). Calls to that site use the user's sign-in with no setup.
-- **Parts on an existing site** (`"kind": "site"`): buttons, panels and badges put onto the site's own pages.
+## When to use this skill
 
-This skill is for building pages. To change Banana Studio itself, read the project's `AGENTS.md` instead.
+- The user wants a new Banana Studio page, or a change to one.
+- The user wants a small tool in the browser: look something up, list it, filter it, copy it, open a link built from it.
+- The user wants a button, a badge or a panel added to a site they already use.
+- A page fails `tools/check-page.js`, `compile` reports problems, or a page does the wrong thing.
+- The user asks how something in the builder works, or what a wire or a component means.
 
 ## Find the project
 
-1. If the user names a folder, work there. Otherwise, if `project-path.txt` sits next to this file, it holds the folder of the user's Banana Studio.
-2. Otherwise ask the user, or look for a folder containing `runtime/banana.js` and `server.js` (often named `banana-studio`).
-3. The builder must be running for the user to see anything: `node server.js` in that folder (Node 20+, no install step). Check with `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7788/` (200 means running). If you start it as a background job, tell the user it stops when your session ends.
-4. Calls in the builder's preview need the **bridge** userscript in the user's Tampermonkey (the pill at the builder's top right says `Bridge: on`). Only the user can install it: they click the pill, then Install.
+1. If the user names a folder, work there. Otherwise, if `project-path.txt` sits next to this file, it holds the path of the user's Banana Studio folder.
+2. Otherwise look for a folder that holds `server.js`, `runtime/banana.js` and `builder/inside/model.js` (often named `banana-studio`), or ask.
+3. Run every command of this skill from that folder. It needs Node 20 or newer and nothing else.
+4. The builder must be running for the person to see anything: `npm start` there. `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7788/` prints 200 when it runs. If you start it as a background job, say that it stops when your session ends.
 
-## The loop
+## The two layers
 
-1. **Agree what the page does**, in the user's words: which site, what goes in, what comes out, what a click does. Ask before guessing an API.
-2. **Find the calls.** Best source: a Kiro Recorder recording the user made while doing the task by hand (`~/Downloads/kiro-recordings/*.json`). `Banana.recordingCalls(recording)` lists the useful calls and `Banana.fromRecording(call)` turns one into a request step plus its recorded answer (see `references/recipes.md`). Otherwise ask the user for the address. With no real site yet, build against the practice site (below).
-3. **Write `pages/<name>.json`** (name: lowercase letters, digits, `-`). Start from the skeleton below, or copy the nearest Factory preset when one fits.
-4. **Check it**: `node tools/check-page.js --strict pages/<name>.json` (exit code 1 while anything is left). Fix every PROBLEM and every LOOK AT: they include fields that nothing reads (a misspelled `"tagret"`), so a clean check means every field you wrote does something. The NOTE lines are for your hand-over: what the page may change and which other sites it reaches. To settle what a `{{ }}` value gives without the builder, try it: `node tools/try.js "{{rows | where('level', pick) | count}}" '{"rows": [{"level": 7}], "pick": "7"}'` (`--file answer.json` uses a saved answer as `response`).
-5. **Show it**: the page is at `http://127.0.0.1:7788/#<name>`. If you can drive the user's Chrome, see "Looking at it in the builder" below. Otherwise ask the user to open it, click **Run**, and try it.
-6. **Hand over**: the user clicks **Export** and installs the script in Tampermonkey themselves. Say what the page does, what you could not test, and what Tampermonkey will ask them to allow.
+Every part has two sides. Keep them apart in your head and in your words.
 
-## Rules
+- **Outside**: what the person sees. Which parts there are, where they sit on the grid, how they look. Nothing on the outside says what happens.
+- **Inside**: what a part does. You go inside a part and find **components** (Call an API, Put into a part, If, Add, Join text, Open a link and about forty more) joined by **wires**. A wire starts at one output and ends at one input, so it is always clear where a value comes from and where it goes. The page itself has an inside too, for what happens when it opens and on a timer.
 
-- **Read-only unless told otherwise.** A page may call GET endpoints and searches freely. Any call that creates, changes or deletes something (POST/PUT/PATCH/DELETE that is not a search) needs the user's explicit yes (a request like "a button that closes the ticket" is that yes) and an **Ask "Are you sure?"** (`confirm`) step in front of it. Say in your hand-over what it changes.
-- **Never edit `dist/`** (exports are rewritten) and never install or export for the user unless they ask. Don't touch pages you didn't make without asking; a deleted page is in `pages/.trash/`.
-- **The user's file may have unsaved edits in the builder.** If you change a page they have open, tell them: the builder asks which version to keep.
-- **No secrets in a page**: no tokens, cookies or passwords in the file. Fetch a token at run time with a `"once": true` request (recipe: "A token fetched once").
-- **Every part and every step gets a `note`**: one plain sentence saying what it is for. The user reads these in the builder; the next agent does too.
-- **Always include a Status bar** (`"type": "status"`) on a page of its own: it is the only place the user sees which calls ran and why one failed. On a site page, put a small one inside your panel; a lone floating badge needs none.
-- **Use the page's own site with addresses that start with `/`** (`/practice/api/people/{{alias}}`): they need no `@connect` line and no permission prompt. Full addresses to other sites work too; the check lists them.
-- **Plain words on the page.** Labels and button texts are for a person: "Look up", not "Execute lookup request".
+Two kinds of wire: an **event** wire says "when this happens, run that" (a button's `clicked` into a call's `run`). A **value** wire carries a value into a field (the call's `json.title` into the Value of Put into a part).
 
-## The skeleton
+`compile` turns every inside into the step lists and `{{ }}` texts that the runtime runs. You never write those by hand.
 
-```json
-{
-  "title": "Team lookup",
-  "description": "Look up a person and their team.",
-  "note": "What this page is for, in a sentence or two.",
-  "group": "My tools",
-  "host": "http://127.0.0.1:7788",
-  "path": "/banana/team-lookup",
-  "theme": "light",
-  "grid": 24,
-  "version": "0.0.0",
-  "components": [
-    { "id": "frame", "type": "panel", "note": "The box around everything.", "title": "Team lookup", "x": 0, "y": 0, "w": 30, "h": 12 },
-    { "id": "alias", "type": "textbox", "note": "The alias to look up. Enter runs the button.", "placeholder": "an alias", "x": 1, "y": 2, "w": 10, "h": 1,
-      "onEnter": [{ "do": "click", "note": "Enter does what the button does.", "target": "lookup" }] },
-    { "id": "lookup", "type": "button", "note": "Asks the site, then shows the name.", "text": "Look up", "style": "primary", "x": 12, "y": 2, "w": 5, "h": 1,
-      "onClick": [
-        { "do": "request", "note": "The page's own site, with the user's sign-in.", "method": "GET", "url": "/practice/api/people/{{alias | trim | lower}}", "as": "person" },
-        { "do": "status", "note": "Say what was found.", "text": "Found {{person.json.name}}." }
-      ] },
-    { "id": "who", "type": "label", "note": "Follows the answer by itself: no step needed.", "text": "{{person.json.name | default('Type an alias, then Look up.')}}", "x": 1, "y": 4, "w": 20, "h": 1 },
-    { "id": "job", "type": "label", "note": "The title, also straight from the answer.", "text": "{{person.json.job_title}}", "x": 1, "y": 5, "w": 20, "h": 1 },
-    { "id": "status", "type": "status", "note": "Shows every call and error.", "text": "Nothing has run yet.", "x": 0, "y": 13, "w": 30, "h": 4 }
-  ]
-}
-```
+## Words to use
 
-The skeleton lives on the practice site (next section), so it runs as it is. For a real tool, set `host` to the real site (`https://...`) and the call to that site's address.
+Say these the same way every time, to the person and in notes. They are the builder's own words.
 
-## The practice site
-
-The builder's server comes with a made-up site under `/practice` (at `http://127.0.0.1:7788` unless the port was changed). It needs no sign-in and no bridge, and everyone in it is invented, so use it for examples, presets and tests:
-
-- `/practice/api/people` (`?team=atlas`, `?q=word`): a list of people, each with `alias`, `name`, `job_title`, `team`, `city`, `level`, `manager` (an alias), `start_date`, `tenure_days`, `email`, `photo`, `reports`.
-- `/practice/api/people/<alias>`: one person, like `mchen` (Maya Chen). An unknown alias answers 404 with `{"error":"not-found"}`.
-- `/practice/api/tickets` (`?state=open`): `{ items, total }`; `/practice/api/tickets/<id>`; `POST .../close` and `.../reopen` change a ticket in memory; `POST /practice/api/reset` puts them back.
-- `/practice/api/token` answers with an `x-practice-token` header that `POST /practice/api/secure-search` (`{ "q": "word" }`) wants.
-- `POST /practice/api/graphql` with `operationName` `Person` or `Team`.
-- Pages for parts on a site: `/practice/people/<alias>` (`h1.name`, `dl.facts dd.team`, `p.bio`, rows `tr.person-row` with `data-alias`), `/practice/tickets` (rows `tr.ticket`), and a search box `#search` with a button `#go` on every page.
-- `/practice/recording.json` is a made-up Kiro Recorder recording to try recipe 6 on.
-
-Layout, in grid cells (`x`, `y`, `w`, `h`; one cell is 24 px):
-
-- Keep a page **about 30 cells wide** so it fits the builder's middle column on a small window (the check notes a wider one). One row (h 1) fits a text box, button, label, badge, dropdown. Tables want 6 rows or more, a status bar 3 to 4.
-- A part is inside a panel or group box when its cells lie fully within it. A panel's title bar is its first row: start its content at the panel's `y + 2`. Leave one empty row between groups of parts.
-- Parts must not overlap. The exported page is centered in the window; `"width"` (cells) makes the page wider than its parts.
-- Ids start with a letter (`alias`, `lookup`, `team`). Name them for what they hold: steps and `{{ }}` use them.
-
-## How values move
-
-- `{{id}}` is a part's value; `{{name}}` a kept value; `{{person.json.name}}` a field of a call's answer (kept under the call's `"as"`, default `response`).
-- **A label, badge, link, image or progress bar whose text holds `{{...}}` follows the value by itself.** Use a `set` step only to write into inputs, tables, JSON viewers, or when the text should stay until the next click.
-- Steps run top to bottom. A request that fails (or answers 4xx/5xx) stops the steps after it, unless it has `"continueOnError": true`; then test `{{name.ok}}` with an `if`.
-- `stop`, a cancelled `confirm`, or a failed step **ends the whole event**, also from inside an `if` branch or a `for each` round. Only `request` has `continueOnError`; a site step that fails (a `waitfor` that times out) always ends it, so give the label a sensible `default` instead of clearing it in a later step.
-- A call that got an answer keeps it under its name, also a 4xx/5xx one (`ok` false, `status`, `json`). A call that couldn't be made at all (no network, timed out) leaves the previous value: show `{{x.json.y}}` only after a successful run, or `keep` the name as `""` before the call.
-- Names kept by steps (`"as"`, `keep`'s `"name"`, `each`'s `"as"`) must not equal a part's id: the kept name would hide the part.
-- For what the ready-made steps can't do (a regex, reshaping a list, a library), use a `code` step; see `references/steps.md`.
-
-## Mistakes that cost time
-
-- `{{a-b}}` is one name (for headers like `x-token`). Subtracting needs spaces: `{{a - b}}`.
-- A text that should show braces literally needs a backslash: `\{{name}}`. Notes are never read as values, so braces are fine there.
-- `{{0}}` keeps the number 0; `"0"` keeps a text. A string that is only `{{...}}` keeps the value's type (a number, a list).
-- `highlight` with an empty `contains` colours every match, and `filter` with an empty text shows everything. Give `highlight` a fixed word or guard it with `if`.
-- A `set` step with `"value": ""` clears a table; `addrow` adds to it. Clear before a loop that fills it.
-- `team.selected` is the clicked row of the table `team`; it is empty until a row is clicked: `{{team.selected.name | default('nobody yet')}}`.
-- On site pages, a part needs `place`; without it the part never appears and the check says so. Selectors must match on every page the script runs on, not only the one you looked at.
-- Don't work out who someone's manager is from where a row sits on a site's page: lists are often sorted another way. Ask the site's own API (on the practice site, `/practice/api/people/<alias>` has `manager`).
-- Pictures that need the user's sign-in (a badge photo, say) are fetched through Tampermonkey by themselves when the direct load is refused. Nothing to set; don't work around it.
-- A date picker's value is `2026-01-31`, read as that day in the user's own time zone.
-- Numbers: `round(1)` gives `4` for 4.0; for a fixed number of decimals use `fixed(1)` (gives the text `"4.0"`).
-- Sort a table you filled row by row afterwards: `{ "do": "set", "target": "team", "from": "team | sort('days', 'desc')" }`.
-- Values put into a call's address are URL-encoded (`a/b` becomes `a%2Fb`): check one with `node tools/try.js --url "/api/{{id}}" '{"id": "a/b"}'`.
-- Inputs give text: a dropdown's value is always a text, even when its options were numbers. That is fine: comparisons, `where`, `sort` and sums treat a text that holds a number as that number (`'7'` equals `7`, `'10'` sorts after `'9'`).
-- A table's value is the full rows, every field, whatever `columns` shows; `download` and `copy` of a table write every field (the header line is the field names, not the column titles). To export only some fields, build those rows with a `code` step first.
-- A dropdown filled by steps can't bring back a remembered choice after a reload (its options aren't there yet): give it `"remember": false`.
-- A lookup of something that isn't there usually answers 404 (the practice site: `{"error":"not-found"}`), so `{{one.ok}}` is false.
-- `"remember": false` on inputs whose value should not come back after a reload (test values, filters). Password boxes are never remembered.
-- Tampermonkey shortcuts (`"key"`) and the timer (`"every"`, in minutes) only run in the builder's **Run** mode and on the exported page.
-
-## Looking at it in the builder
-
-If you can run JavaScript in the user's builder tab (for example with a Chrome DevTools tool):
-
-- `state.name`, `state.page`, `state.mode`, `state.bridge` describe what is open. `openPage('<name>')` opens a page, `setMode('run')` / `setMode('design')` switch modes (put it back to design when done), `select('<id>')` selects a part.
-- The page's parts are in `document.getElementById('stageHost').shadowRoot`, each as `[data-id="<id>"]`. Click a button with `.querySelector('[data-id="lookup"]').click()` (or its inner `button`), type with `input.value = 'x'; input.dispatchEvent(new Event('input', { bubbles: true }))`, then read the status bar's text to see what ran.
-- Before reloading the user's tab, check `state.undo.length === 0 && !state.conflict` and that the bottom bar says SAVED. The tab needs a real reload to pick up changed builder files; page files don't need one.
-- Without that access: run the check, then give the user one thing to try at a time ("open it, click Run, type an alias, press Look up; the name should appear").
-
-## Explaining the builder to the user
-
-- **Insert value ▾** sits next to the boxes that take values (a label's text, a call's address, a step's text). It lists every value the page has with what it holds right now: the parts, kept values, the answers of tested calls with their fields, today's date, and on a site page the pieces of the page's address. A click writes the braces, so point people to it instead of having them type `{{...}}`.
-- The **Factory** group in the Pages list holds the presets that come with Banana Studio. They are the user's own pages once copied; **Help** → **Bring back the Factory presets** puts back deleted ones.
-
-## Where to read more
-
-Read only what the task needs:
-
-| For | Read |
+| Word | Means |
 |---|---|
-| Every part: its settings, value and events | `references/components.md` |
-| Every step with an example, and the code step | `references/steps.md` |
-| Everything inside `{{ }}`: paths, sums, filters | `references/expressions.md` |
-| Parts on an existing site: place, every row, site steps, selectors | `references/site-pages.md` |
-| Ready patterns to copy (lookup, table, bulk CSV, token once, recording, every-row button...) | `references/recipes.md` |
+| page | One tool: one file in `pages/`, one exported userscript. |
+| part | A thing on the page that the person sees: a button, a text box, a table. In the file: an entry of `components`. |
+| outside | The page as the person sees it: parts and their look. |
+| inside | How one part (or the page) is wired. |
+| component | A box inside a part that does one thing: Call an API, Add, Put into a part. In the file: an entry of `inside.nodes`, with a `kind`. |
+| action | A component that runs when an event reaches its `run`, and sends `done` after it. |
+| value component | A component with no `run`: it gives a value whenever something reads it (Add, Join text, Filter). |
+| wire | A line from one output to one input. |
+| event | Something that happens: `clicked`, `enter`, `changed`, `rowClicked`, `opened`, `timer`, `done`, `yes`, `no`. |
+| gap | The place in a typed text that a wire fills. |
+| pin | A field of a component shown outside, under **Pinned**. |
+| answer | What a call gives back: `status`, `ok`, `text`, `json`, `headers`. |
+| compile | Turning every inside into what the runtime runs. Done by `Inside.compile`. |
 
-Ready-made pages live in the project's `factory/` folder (`factory/factory-NN-*.json`, also in the user's Pages list under "Factory"), with a note on every part and step. Look there before inventing a pattern.
+## What fits and what doesn't
 
-## Before you say it's done
+- Fits: look something up and show it, list and filter, add numbers up, build a link or a text from answers, copy or download a result, a button or a badge on a site the person uses, a call on a timer.
+- Doesn't fit: anything that needs a server of its own, storing data for several people, long background jobs, or a secret that must stay hidden (a userscript can be read by whoever has it). Say so instead of bending a page into it.
+- There is no loop component. For the same call for every row of a list, use a Script component (`references/inside-components.md`), or ask whether the site has one address that gives the whole list.
 
-- `node tools/check-page.js pages/<name>.json` prints `ok` with no PROBLEM and no LOOK AT.
-- Any `{{ }}` you were unsure of, you tried with `node tools/try.js`.
-- You ran it (in the builder, or the user did) and saw the status bar show the calls you expect, or you say plainly that it wasn't run.
-- You told the user: what it does, which calls it makes (and any that change data), which other sites Tampermonkey will ask about, and that Export and installing are theirs to do.
+## The workflow
+
+1. **Ask what you don't know.** What should the tool do, in one sentence? Which site and which address gives the data? Who uses it? Should it be a page of its own, or parts on an existing site?
+2. **Find the data first.** Fetch the address once (`curl -s <address> > answer.json`) and read the answer, so every path you wire (`json.products[0].title`) is one you saw. Use public endpoints or the person's own. Never guess a field name.
+3. **Plan the outside.** One idea per part. Inputs on top, the main button beside them, results below, a status bar at the bottom. Read `references/outside-parts.md`.
+4. **Plan each inside.** For each part that does something: which event starts it, which components run in which order, which values go where. Look every kind and field up in `references/inside-components.md`. Never invent one. Read `references/wires.md` once before the first page.
+5. **Write the script** that builds the page: with the kit (below), or with the model alone (`references/tools.md`). Start from the closest recipe in `references/recipes.md`.
+6. **Compile and check.** `Inside.compile(page)` must report no problems, and `node tools/check-page.js --strict <file>` must print neither PROBLEM nor LOOK AT. The kit's `save` does both and refuses to write otherwise. Fix what they say (`references/wires.md` lists every problem and its fix) and run again.
+7. **Try the values.** `node tools/try.js` works out any compiled `{{ }}` text against the answer you saved. Do it for each text that reads an answer.
+8. **Hand it over.** Tell the person how to open it, what it calls, and how to export it (below).
+
+## A whole script
+
+This file is run by the skill's own check. From the Banana Studio folder: `node build-with-kit.js`.
+
+<!-- made:sample-kit -->
+```js
+// A page built with the kit. The kit compiles, checks (model and check-page --strict) and saves in one call.
+//   node build-with-kit.js [out folder]      run it from the Banana Studio folder, or set BANANA_KIT
+'use strict';
+const path = require('node:path');
+const kit = require(process.env.BANANA_KIT || path.join(process.cwd(), 'factory', 'src', 'kit.js'));
+
+const p = kit.page({ file: 'factory-90-00-weather-now', title: 'Weather now', group: 'My tools',
+  description: 'Press the button to see the temperature in Lisbon right now.',
+  note: 'Go inside the button: its click runs a call, and the temperature from the answer fills a gap in the label\'s sentence.' });
+kit.card(p, { for: 'one number from a public weather service.', in: 'nothing: the place is fixed in the address.', out: 'a sentence with the temperature.', when: 'you want the smallest page that calls something.' });
+kit.part(p, { id: 'ask', type: 'button', text: 'How warm is it?', style: 'primary', note: 'Fetches the weather.', x: 0, y: 0, w: 9 });
+kit.part(p, { id: 'answer', type: 'label', text: 'Press the button.', look: { size: 18, bold: true }, note: 'Shows the temperature.', x: 0, y: 2, w: 30 });
+kit.part(p, { id: 'status', type: 'status', text: 'Nothing has run yet.', note: 'Lists each call and any error.', x: 0, y: 4, w: 30, h: 3 });
+kit.inside(p, 'ask', ({ add, wire, SELF }) => {
+  const call = add('request', { url: 'https://api.open-meteo.com/v1/forecast?latitude=38.72&longitude=-9.14&current=temperature_2m', note: 'Gets the weather in Lisbon.' }, 320, 80);
+  const put = add('set', { target: 'answer', value: 'It is  degrees in Lisbon.', note: 'Puts the sentence into the label.' }, 620, 80);
+  wire([SELF, 'clicked'], [call, 'run']);
+  wire([call, 'json.current.temperature_2m'], [put, 'value'], { at: 'It is '.length });
+});
+const saved = kit.save(p, process.argv[2] || path.join(kit.REPO, 'pages'));
+console.log(`wrote ${saved.file}\n${saved.check}`);
+```
+<!-- /made:sample-kit -->
+
+What happens in it:
+
+- `kit.page`, `kit.card`, `kit.part`: the outside. The card says what the page is for, what goes in, what comes out, and when to use it.
+- `kit.inside(p, 'ask', ...)`: the inside of the button `ask`. `add` puts a component there and returns its id. `SELF` is the button itself.
+- The first `wire` is an event: the click runs the call. The second is a value: the temperature goes into a gap of the sentence, at the position `at`. Because the value goes from one action into another that nothing runs yet, the model also wires the call's `done` to `run` of Put into a part.
+- `kit.save` compiles, checks and writes the file. It throws with the reason when anything is wrong.
+
+## Rules that keep pages good
+
+- **One idea per part.** A part that fetches, filters, shows and copies is four parts.
+- **A note on everything.** Every part and every component gets a `note`: one plain sentence on what it is for. So do the page (`note`, `description`). The checker and the kit insist.
+- **A status bar whenever anything runs.** Without one nobody sees what ran and what failed.
+- **Public endpoints, or the person's own.** No keys, tokens, passwords or real people's names in a page file. A token is fetched by a call (recipe 5), never typed in.
+- **Ask before changing anything.** A call with POST, PUT, PATCH or DELETE has Ask to confirm in front of it, and never runs from the page's `opened` or `timer`.
+- **Never hand-write what compile writes.** Not the event lists (`onClick`, `onLoad` and the others), not `"node"` on a step, not `{{wire:...}}` gaps, not `fed`. Change the inside and compile again.
+- **Never invent a component kind, a field, an output, a part type or a filter.** Each one that exists is listed in the references. If it is not there, it does not exist: use a Script component, or say that it can't be done.
+- **Wire, don't type.** When a value can come through a wire, wire it. Typed `{{ }}` values work, but a wire shows where the value comes from.
+- **Live or after an action.** A value from other parts can be wired straight into a part's own text and follows every key press. An answer of a call can't: it goes through Put into a part after the call. See `references/wires.md`.
+- **Pin what gets changed often.** `pin(node, field, name)` shows a field of a component outside, so the person changes an address or a limit without going inside.
+- **Plain, short words** in everything the person reads: titles, notes, button texts, status lines.
+- **The person's work is theirs.** Don't change pages you didn't make without asking. Never edit `dist/`. Export and installing in Tampermonkey are for the person to do, unless they ask you to. If they have the page open in the builder with an unsaved edit, the builder asks them which version to keep: tell them you changed the file.
+- **Prefer the page's own site.** An address that starts with `/` goes to the page's `host` and needs no permission. A full `https://` address to another site makes Tampermonkey ask the person once.
+- **One main button** (`style: "primary"`) per page.
+
+## Explaining the builder to a person
+
+Use the builder's own words, exactly as it shows them.
+
+- The top bar has two modes: **Design** and **Run**. Design is for building. Run makes the page work as it will after export.
+- **Outside**, click a part. The right panel's first tab is **Look**: its text, colors and size. There you also find **Go inside ›** with a count of the components inside, and **Pinned**: the fields somebody chose to show outside.
+- To see how a part is wired, click **Go inside ›** or double-click the part. The line on top shows where you are (the page's title, then the part), with an arrow to go back.
+- **Inside**, the left side is the palette **Inside components**, with a box to find one. Drag a component onto the canvas. The box at the edge is the part itself: **This button**, **This text box**, or **This page**.
+- Drag from a dot on the right of one box to a dot on the left of another to make a wire. Wire colors say what they carry: an event is violet and dashed, a text sky blue, a number amber, a yes/no green, a list pale with beads, a whole answer gray.
+- Click a component to see its **Details** on the right. Fields used less often are under more options. For a call, **Test this call** runs it and shows the answer's fields as dots you can wire from.
+- A pinned field shows a white pin. Pin the fields you change often.
+- Problems are written as plain sentences, such as: Nothing runs Open a link. Wire an event into its "run".
+
+When you built a page for someone, tell them:
+
+1. Start the builder if it isn't running (`npm start` in the Banana Studio folder) and open `http://127.0.0.1:7788/#<name>`.
+2. Press **Run** and try it. Calls to other sites need the bridge installed once (the **Bridge** button at the top right; `references/tools.md`).
+3. Double-click any part to see how it is wired.
+4. **Export** writes `dist/<name>.user.js`. **Install in Tampermonkey** puts it in the browser, and **Open the page** goes to its address.
+5. Which sites the page calls (the checker's NOTE lines name them). Tampermonkey asks to allow each one the first time.
+
+## The reference files
+
+| File | Read it when |
+|---|---|
+| `references/page-file.md` | You need the shape of the page file: page fields, a part, `inside` (nodes, wires, gaps, pins), `@self` and `@page`, what each part type gives and takes, what compile writes, old pages. |
+| `references/outside-parts.md` | You choose or set up outside parts: every part type with its settings, looks, laying a page out, parts on an existing site (`place`, selectors). |
+| `references/inside-components.md` | You add a component. Every kind with its fields, inputs, outputs, an example, and when to use it or not. Look here before every `add`. |
+| `references/wires.md` | You wire: events and values, the six signal types, paths, gaps in texts, live values against values after an action, and every problem compile reports with its fix. |
+| `references/expressions.md` | You type a `{{ }}` value by hand, read what compile wrote, or use `tools/try.js`: paths, sums, every filter. |
+| `references/recipes.md` | You start a page. Fourteen whole scripts, each built and checked: a field of an answer, a value in the address, a POST, a header, a token fetched once, a table, a clicked row, filter and sum, math, choosing a text, a regex, opening a link, parts on a site, a small complete tool. |
+| `references/tools.md` | You run something: starting the builder, the model's functions, the kit's functions, `tools/check-page.js` and what PROBLEM, LOOK AT and NOTE mean, `tools/try.js`, the bridge, exports, tests, Linux notes. |
+
+## When something is wrong
+
+- **`wire` or `connect` throws**: the sentence says why. The list is in `references/wires.md` under "What connect refuses". Usual causes: an event into a field, a value into `run`, an answer straight into the part.
+- **`compile` reports a problem**: find its code in `references/wires.md` and do what the fix says.
+- **The checker prints LOOK AT**: parts overlap, a note is missing, there is no status bar, a call changes data without Ask to confirm. Fix each one. `references/tools.md`.
+- **A text shows nothing**: the path is wrong. Save the real answer and run the compiled text through `tools/try.js --file answer.json`.
+- **It works in Run but not after export, or the other way round**: calls to other sites go through Tampermonkey. Check that the bridge is on, and that the person allowed the site.
+- **An old page with typed step lists**: bring it in with `Inside.importPage` (`references/page-file.md`), then work on its inside.
+
+## Before you say it is done
+
+- `Inside.problems(page)` is empty, and `node tools/check-page.js --strict` on the saved file prints no PROBLEM and no LOOK AT.
+- Every path into an answer is one you saw in a real answer, and every text you were unsure of went through `node tools/try.js`.
+- Every part and every component has a note, and the page has a title, a description and a note.
+- You ran it in the builder, or you say plainly that it wasn't run.
+- You told the person what it does, which calls it makes (and any that change data), which sites Tampermonkey will ask about, and how to open and export it.

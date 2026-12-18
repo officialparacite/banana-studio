@@ -348,17 +348,16 @@ const skillDir = path.join(ROOT, 'skill/banana-studio');
 const skillText = (f) => fs.readFileSync(path.join(skillDir, f), 'utf8');
 const front = /^---\n([\s\S]*?)\n---\n/.exec(skillText('SKILL.md'));
 yes('the skill has its name and a description that says when to use it', !!front && /^name: banana-studio$/m.test(front[1]) && /^description: .{120,}$/m.test(front[1]) && /Use when/.test(front[1]));
-eq('the skill names every component, every step and every filter there is (so it can\'t fall behind)', [
-  Banana.TYPES.filter((t) => !skillText('references/components.md').includes('`' + t + '`')),
-  Banana.STEP_TYPES.filter((t) => !(skillText('references/steps.md') + skillText('references/site-pages.md')).includes('`' + t + '`')),
+eq('the skill names every part, every component kind, every filter and every name a Script gets (so it can\'t fall behind)', [
+  Banana.TYPES.filter((t) => !skillText('references/outside-parts.md').includes('`' + t + '`')),
+  Banana.STEP_TYPES.filter((t) => !(skillText('references/inside-components.md') + skillText('references/page-file.md')).includes('`' + t + '`')),
   Banana.PIPES.filter((f) => !new RegExp('`' + f + '[`(]').test(skillText('references/expressions.md'))),
-  Banana.CODE_NAMES.filter((n) => !new RegExp('`(await )?' + n + '[`(]').test(skillText('references/steps.md'))),
+  Banana.CODE_NAMES.filter((n) => !new RegExp('`(await )?' + n + '[`(]').test(skillText('references/inside-components.md'))),
 ], [[], [], [], []]);
 yes('every file the skill points to is there', [...skillText('SKILL.md').matchAll(/`(references\/[\w.-]+)`/g)].every((m) => fs.existsSync(path.join(skillDir, m[1]))) && [...skillText('SKILL.md').matchAll(/`(tools\/[\w.-]+)/g)].every((m) => fs.existsSync(path.join(ROOT, m[1]))));
-// The JSON the skill shows must be real: its skeleton is a page that passes the checker.
-const skeleton = JSON.parse(/## The skeleton\n\n```json\n([\s\S]*?)\n```/.exec(skillText('SKILL.md'))[1]);
-const skeletonReport = checkPage(skeleton, { root: ROOT });
-eq('the skill\'s own skeleton page passes the checker', [skeletonReport.errors, skeletonReport.warnings], [[], []]);
+// Everything the skill shows must be real: its own check builds every example, recipe and sample.
+const skillCheck = (await import('node:child_process')).spawnSync(process.execPath, [path.join(ROOT, 'tools/check-skill.js')], { encoding: 'utf8' });
+yes('the skill passes its own check (tools/check-skill.js)', skillCheck.status === 0, skillCheck.stdout.split('\n').filter((l) => !l.startsWith('ok')).join(' | '));
 
 // versions
 eq('version bumps', [bumpPatch('0.0.0'), bumpPatch('1.2.9'), bumpPatch(undefined), bumpPatch('x')], ['0.0.1', '1.2.10', '0.1.0', '0.1.0']);
