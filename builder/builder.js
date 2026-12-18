@@ -1780,8 +1780,9 @@ function renderProps() {
   box.append(field('Place (cells)', pos));
 
   let marked = false;
+  const fed = fedKeys(c);
   for (const [key, kind, label, hint] of FIELDS[c.type] || []) {
-    const row = settingField(c, key, kind, label, hint);
+    const row = fed.includes(key) ? fedField(c, key, label) : settingField(c, key, kind, label, hint);
     const main = !marked && row.querySelector('input[type=text], textarea');
     if (main) {
       main.dataset.main = '1'; // where a double-click on the component goes
@@ -1792,6 +1793,7 @@ function renderProps() {
 
   if (state.page.kind === 'site') box.append(placeSection(c));
   box.append(lookSection(c));
+  box.append(pinnedSection(c.id, c));
   const dup = el('button', 'small', 'Duplicate');
   dup.addEventListener('click', duplicateSelected);
   const del = el('button', 'small danger', 'Delete');
@@ -1800,6 +1802,146 @@ function renderProps() {
   ends.append(dup, del);
   box.append(ends);
   showProblems();
+}
+
+// ---------- values from inside, and pinned settings ----------
+
+// The part's own texts a wire inside writes (the compiler lists them in inside.fed): editing them
+// here would be undone by the next compile, so they show read-only.
+const fedKeys = (c) => (c && c.inside && Array.isArray(c.inside.fed) ? c.inside.fed.filter((k) => typeof k === 'string') : []);
+function fedField(c, key, label) {
+  const wrap = el('div', 'fed');
+  const shown = el('span', 'fed-value mono', typeof c[key] === 'string' ? c[key] : JSON.stringify(c[key] === undefined ? '' : c[key]));
+  shown.title = shown.textContent;
+  const go = el('button', 'link-go', 'Go inside ›');
+  go.type = 'button';
+  go.addEventListener('click', () => goInside(c.id));
+  wrap.append(shown, el('span', 'from-inside', 'from inside'), go);
+  return field(label, wrap, 'A wire inside sets it. Change it there.');
+}
+
+// Wire colors by signal type (the same as inside).
+const SIGNAL_COLORS = { event: '#b392ff', text: '#6cb6ff', number: '#ffb547', yesno: '#7ee787', list: '#dfe9e2', any: '#c9d1d9' };
+function pinIcon() {
+  const i = document.createElementNS(SVG_NS, 'svg');
+  i.setAttribute('viewBox', '0 0 16 16');
+  i.setAttribute('class', 'pin-icon');
+  const p = document.createElementNS(SVG_NS, 'path');
+  p.setAttribute('d', 'M10.6 1.2l4.2 4.2-1.4 1.4-.9-.4-2.6 2.6.3 3.1-1.4 1.4-2.8-2.8-3.5 3.5H1.6v-.9l3.5-3.5-2.8-2.8 1.4-1.4 3.1.3 2.6-2.6-.4-.9z');
+  i.append(p);
+  return i;
+}
+// Changes the inside of a part (or the page) from here, as the canvas does.
+function editInside(ownerId, fn, merge) {
+  const owner = ownerOfId(ownerId);
+  if (!owner || typeof Inside === 'undefined') return false;
+  try { applyInside(ownerId, fn(Inside.insideOf(owner)), merge); return true; } catch (e) { say(e.message, true); return false; }
+}
+function pinnedSection(ownerId, owner) {
+  const wrap = el('div', 'pinned');
+  wrap.append(el('h3', '', 'Pinned'));
+  const pins = owner && owner.inside && typeof Inside !== 'undefined' ? Inside.pinsOf(owner) : [];
+  if (!pins.length) wrap.append(el('div', 'hint', 'Pin a setting of a component inside to change it here.'));
+  for (const pin of pins) wrap.append(pinRow(ownerId, owner, pin));
+  return wrap;
+}
+function pinRow(ownerId, owner, pin) {
+  const row = el('div', 'pin' + (pin.gone ? ' gone' : ''));
+  row.dataset.node = pin.node;
+  row.dataset.field = pin.field;
+  const head = el('div', 'pin-head');
+  const off = el('button', 'small pin-off', '×');
+  off.type = 'button';
+  off.title = 'Unpin (the setting stays inside)';
+  off.addEventListener('click', () => { if (editInside(ownerId, (g) => Inside.unpin(g, pin.node, pin.field))) renderProps(); });
+  head.append(pinIcon(), el('span', 'pin-name', pin.name), el('span', 'pin-tag', pin.title), el('span', 'grow'), off);
+  row.append(head);
+  if (pin.gone) row.append(el('div', 'hint', 'Its component is no longer inside.'));
+  else row.append(pinEditor(ownerId, owner, pin));
+  return row;
+}
+
+// The box for one pinned setting, by its type. A wire into it shows as a colored pill: the
+// pill is the wire, so it can't be typed over here (it is taken off inside).
+function pinEditor(ownerId, owner, pin) {
+  const merge = `pin:${ownerId}:${pin.node}:${pin.field}`;
+  const set = (v) => editInside(ownerId, (g) => Inside.setField(g, pin.node, pin.field, v), merge);
+  const def = pin.def || {};
+  const v = pin.value;
+  if (pin.type === 'number') {
+    const n = textInput(v, (t, i) => {
+      const num = t.trim() === '' ? undefined : Number(t);
+      const ok = num === undefined || Number.isFinite(num);
+      i.classList.toggle('bad', !ok);
+      if (ok) set(num);
+    }, { kind: 'number', placeholder: def.placeholder || '' });
+    n.classList.add('pin-input');
+    return n;
+  }
+  if (pin.type === 'yesno') return checkbox(def.label || pin.name, v === true, (on) => set(on ? true : undefined));
+  if (pin.type === 'choice') return selectInput((def.options || []).map(([k, label]) => [k, label]), v == null ? '' : v, (k) => set(k));
+  if (pin.type === 'color') return colorField(typeof v === 'string' ? v : '', (c) => set(c), () => { set(undefined); renderProps(); });
+  if (pin.type === 'part') {
+    const allowed = Array.isArray(def.parts) ? def.parts : null;
+    const ids = comps().filter((k) => k && typeof k.id === 'string' && (!allowed || allowed.includes(k.type))).map((k) => [k.id, `${k.id} (${NAMES[k.type] || k.type})`]);
+    return selectInput([['', 'pick a part ▾'], ...ids], v || '', (k) => set(k || undefined));
+  }
+  if (pin.type === 'steps') return el('pre', 'pin-steps mono', JSON.stringify(v || [], null, 2));
+  if (pin.type === 'code' || pin.type === 'object') {
+    const t = el('textarea', 'pin-input mono');
+    t.spellcheck = false;
+    t.value = typeof v === 'string' ? v : v == null ? '' : JSON.stringify(v, null, 2);
+    t.addEventListener('input', () => {
+      if (pin.type === 'code' || typeof v === 'string') { set(t.value); return; }
+      let obj;
+      try { obj = t.value.trim() ? JSON.parse(t.value) : undefined; } catch (e) { t.classList.add('bad'); return; }
+      t.classList.remove('bad');
+      set(obj);
+    });
+    return t;
+  }
+  // A text with holes: typed pieces stay editable, each hole is a pill between them.
+  const text = typeof v === 'string' ? v : v == null ? '' : String(v);
+  const bits = Inside.pieces(text);
+  const holes = bits.filter((b) => b.type === 'hole');
+  const box = el('div', 'pinbox');
+  const wires = owner && owner.inside && Array.isArray(owner.inside.wires) ? owner.inside.wires : [];
+  const pill = (b) => {
+    const w = wires.find((x) => x && x.id === b.wire);
+    let words = 'a wire';
+    let type = 'any';
+    if (w && Array.isArray(w.from)) {
+      try { words = Inside.exprOf(state.page, ownerId, w.from) || String(w.from[1]); } catch (e) { words = String(w.from[1]); }
+      try { type = Inside.typeOf(state.page, ownerId, w.from); } catch (e) { type = 'any'; }
+    }
+    const p = el('span', 'pill', words);
+    p.dataset.wire = b.wire;
+    p.dataset.type = type;
+    p.style.background = SIGNAL_COLORS[type] || SIGNAL_COLORS.any;
+    p.title = 'A wire brings this value in. Take it off inside.';
+    return p;
+  };
+  // A value or a path that a wire fills is all wire: no typing beside it.
+  if (holes.length && pin.type !== 'text') {
+    for (const b of holes) box.append(pill(b));
+    return box;
+  }
+  // Typed text between the holes: [text, hole, text, hole, text], each text maybe empty.
+  const parts = [''];
+  for (const b of bits) {
+    if (b.type === 'hole') parts.push(b, '');
+    else parts[parts.length - 1] += b.text;
+  }
+  const join = () => parts.map((x) => (typeof x === 'string' ? x : x.text)).join('');
+  parts.forEach((x, i) => {
+    if (typeof x !== 'string') { box.append(pill(x)); return; }
+    if (holes.length && x === '' && i > 0 && i < parts.length - 1) return; // two holes side by side
+    const input = textInput(x, (t) => { parts[i] = t; set(join()); }, { placeholder: holes.length ? '' : def.placeholder || '' });
+    input.classList.add('pin-input');
+    if (holes.length) input.style.width = `${Math.max(3, x.length + 1)}ch`;
+    box.append(input);
+  });
+  return box;
 }
 
 // ---------- where a part sits on the site ----------
@@ -2139,6 +2281,7 @@ function renderPageProps(box) {
   widthBox.id = 'pageWidth';
   box.append(field('Page width (cells)', widthBox, 'Leave empty for a page as wide as its parts. The exported page sits in the middle of the window; the Guides show its outline and middle lines here.'));
   box.append(pageLookSection());
+  box.append(pinnedSection(PAGE_ID, p));
   // How often the page's timer runs (what it does is inside the page: Go inside).
   const every = textInput(p.every, (v, i) => {
     const n = v === '' ? undefined : Number(v);
