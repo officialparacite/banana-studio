@@ -1484,7 +1484,24 @@ function nudge(dx, dy, resize) {
   $('coords').textContent = coordsText(byId(id));
 }
 
-// Renames a component and every step and text that uses it.
+// In an inside: the components that name a part (A part of the page, Put into a part...) and
+// the paths that start with it ("Or a path") follow a renamed part. Typed {{ }} values are
+// renamed with the rest of the part's texts.
+function renameInInside(inside, oldId, newId, isPath) {
+  if (!inside || typeof inside !== 'object' || !Array.isArray(inside.nodes) || typeof Inside === 'undefined') return inside;
+  return { ...inside, nodes: inside.nodes.map((n) => {
+    if (!n || typeof n !== 'object' || !n.props || typeof n.props !== 'object') return n;
+    const props = { ...n.props };
+    for (const f of Inside.fieldsOf(n.kind)) {
+      const v = props[f.name];
+      if (f.type === 'part' && v === oldId) props[f.name] = newId;
+      if (f.type === 'expr' && typeof v === 'string') props[f.name] = v.replace(isPath, `$1${newId}`);
+    }
+    return { ...n, props };
+  }) };
+}
+
+// Renames a component and every inside, step and text that uses it.
 function renameId(oldId, newId) {
   if (newId === oldId) return true;
   if (!ID_RE.test(newId)) { say('An id starts with a letter and uses only letters, digits, - and _.', true); return false; }
@@ -1521,12 +1538,21 @@ function renameId(oldId, newId) {
           c[k] = fixDeep(c[k]);
         }
       }
+      if (c.id !== PAGE_ID && c.inside) c.inside = renameInInside(c.inside, oldId, newId, isPath);
+    }
+    // The page's own inside, then the compiled steps and texts of every inside.
+    if (p.inside) p.inside = renameInInside(fixDeep(p.inside), oldId, newId, isPath);
+    if (typeof Inside !== 'undefined' && (p.inside || p.components.some((c) => c && c.inside))) {
+      const done = Inside.compile(p).page;
+      Object.keys(p).forEach((k) => delete p[k]);
+      Object.assign(p, done);
     }
   });
   state.selected = newId;
   renderOverlay();
   renderProps();
-  say(`Renamed ${oldId} to ${newId}, and updated the steps that use it.`);
+  refreshInside();
+  say(`Renamed ${oldId} to ${newId}, and updated the insides and values that use it.`);
   return true;
 }
 

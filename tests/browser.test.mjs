@@ -1480,10 +1480,26 @@ try {
     await sleep(900);
     yes('...going inside and out leaves its file alone', JSON.stringify(ipComp('old')) === oldText && JSON.stringify(ipComp('old').onClick) === JSON.stringify(oldSteps), JSON.stringify(ipComp('old')));
 
+    // Renaming a part in the Look tab follows into every inside that names it, and the page compiles again.
+    await choose('who');
+    const whoId = `document.querySelector('#props .f input[type=text]')`;
+    await click(sid, await pos(sid, whoId));
+    await evaluate(sid, `${whoId}.select(), true`);
+    await typeText(sid, 'person');
+    await press(sid, 'Enter');
+    const refTargets = (id) => (ipComp(id)?.inside?.nodes || []).filter((n) => n.kind === 'ref').map((n) => n.props.target).join();
+    yes('renaming a part changes the A part of the page components that name it, in every inside, and the compiled steps and texts',
+      await untilNode(() => ipComp('person') && refTargets('go') === 'person' && refTargets('note') === 'person' && ipComp('go').onClick[0].url === '/practice/api/people/?who={{person}}' && ipComp('note').text === '{{person}}'),
+      `${refTargets('go')} ${refTargets('note')} ${JSON.stringify(ipComp('go')?.onClick?.[0])} ${ipComp('note')?.text}`);
+    await evaluate(sid, `(renameId('out', 'result'), true)`);
+    const putTarget = () => (ipComp('go')?.inside?.nodes || []).find((n) => n.kind === 'set')?.props.target;
+    yes('...and the parts a component puts things into', await untilNode(() => putTarget() === 'result' && ipComp('go').onClick[1].target === 'result' && !!ipComp('result')), `${putTarget()} ${JSON.stringify(ipComp('go')?.onClick?.[1])}`);
+    yes('...with no problems left on the page', await until(sid, `${byId('sbProblems')}.textContent === 'NO PROBLEMS'`), await evaluate(sid, `${byId('sbProblems')}.title`));
+
     // A file change while inside draws the inside again; switching pages closes it.
     await evaluate(sid, 'InsideView.open("go"), InsideView.calls = [], true');
     const changed = ip();
-    changed.components.find((c) => c.id === 'out').text = 'changed on disk';
+    changed.components.find((c) => c.id === 'result').text = 'changed on disk';
     fs.writeFileSync(ipFile, JSON.stringify(changed, null, 2) + '\n');
     yes('a change on disk while inside draws the inside again', await until(sid, `InsideView.calls.join(' ') === 'refresh:go'`), await doorCalls());
     await evaluate(sid, `(openPage('fix-test'), true)`);
