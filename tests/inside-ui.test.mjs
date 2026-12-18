@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
@@ -248,6 +249,42 @@ try {
   yes('clicking a header selects the node', await until(`InsideView.selection().nodes.join() === 'n2' && ${nodeQ('n2')}.classList.contains('is-selected')`));
   await press('Delete');
   yes('Delete removes the selected node', await until(`!InsideView.inside().nodes.some((x) => x.id === 'n2') && !${nodeQ('n2')}`));
+  // ---- quick add ----
+  const emptyAt = { x: view.x + view.w * 0.8, y: view.y + view.h * 0.75 };
+  await drag(await pos(dotQ('n1', 'out', 'done')), emptyAt);
+  yes('a wire dropped on empty canvas opens the quick add box there', await until(`!!document.querySelector('.in-quick input') && document.activeElement === document.querySelector('.in-quick input')`));
+  await typeText('status');
+  await press('Enter');
+  const qa = await until(`(() => { const g = InsideView.inside(); const n = g.nodes.find((x) => x.kind === 'status'); return n && g.wires.some((w) => w.from[0] === 'n1' && w.from[1] === 'done' && w.to[0] === n.id && w.to[1] === 'run') && n.id; })()`);
+  yes('...typing and Enter add that component, wired to its first fitting input', !!qa && !(await evaluate(`!!document.querySelector('.in-quick')`)), JSON.stringify((await insideNow()).wires));
+
+  // ---- undo and redo ----
+  const nodesBefore = (await insideNow()).nodes.length;
+  await evaluate(`document.querySelector('.in-canvas').focus(), true`);
+  await press('z', { meta: true });
+  yes('undo takes the last edit back, and the canvas follows', await until(`InsideView.inside().nodes.length === ${nodesBefore - 1} && !document.querySelector('.in-node[data-kind="status"]')`));
+  await press('z', { meta: true, shift: true });
+  yes('...redo puts it back', await until(`InsideView.inside().nodes.length === ${nodesBefore} && !!document.querySelector('.in-node[data-kind="status"]')`));
+
+  // ---- pins ----
+  await click(await pos(`${boxQ('n1', 'url')}.querySelector('.in-pinbtn')`));
+  yes('the pin at a box\'s right end pins the field: it shows in Inside.pinsOf, white', await until(`Inside.pinsOf(byId('look')).some((p) => p.node === 'n1' && p.field === 'url') && getComputedStyle(${boxQ('n1', 'url')}.querySelector('.in-pinbtn')).color === 'rgb(230, 233, 238)'`));
+  yes('...with its name small beside the pin', await evaluate(`${boxQ('n1', 'url')}.querySelector('.in-pinname')?.textContent === 'Address'`));
+  await click(await pos(`${boxQ('n1', 'url')}.querySelector('.in-pinname')`), 2);
+  await until(`!!document.querySelector('.in-pinedit')`);
+  await evaluate(`(() => { const i = document.querySelector('.in-pinedit'); i.select(); return true; })()`);
+  await typeText('Who');
+  await press('Enter');
+  yes('...double-click its name to rename it', await until(`Inside.pinsOf(byId('look')).some((p) => p.node === 'n1' && p.name === 'Who')`));
+  await click(await pos(`${boxQ('n1', 'url')}.querySelector('.in-pinbtn')`));
+  yes('...a click on a pinned pin unpins it', await until(`Inside.pinsOf(byId('look')).length === 0`));
+
+  // ---- the page on disk is what the model compiles ----
+  await evaluate(`saveNow()`);
+  const disk = readPage('wire-me');
+  const Inside = createRequire(import.meta.url)(path.join(ROOT, 'builder/inside/model.js'));
+  yes('the saved page is compiled: compiling it again changes nothing', JSON.stringify(Inside.compile(disk).page) === JSON.stringify(disk));
+  yes('...its click steps are the graph\'s, in order', JSON.stringify(disk.components[1].onClick.map((x) => [x.do, x.node])) === JSON.stringify([['request', 'n1'], ['status', qa]]), JSON.stringify(disk.components[1].onClick));
   yes('no errors on the page so far', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
   fails++;

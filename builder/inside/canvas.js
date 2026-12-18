@@ -660,7 +660,7 @@
     for (const id of [...S.sel]) if (!g.nodes.some((n) => n.id === id)) S.sel.delete(id);
     if (S.wire && !g.wires.some((w) => w.id === S.wire)) S.wire = null;
     const layer = S.el.nodes;
-    const focus = document.activeElement && layer.contains(document.activeElement) ? document.activeElement.closest('.in-node') : null;
+    const focus = typing() && layer.contains(document.activeElement) ? document.activeElement.closest('.in-node') : null;
     const keep = focus && g.nodes.some((n) => n.id === focus.dataset.node) ? focus : null;
     for (const c of [...layer.children]) if (c !== keep) c.remove();
     S.nodeEls = new Map();
@@ -906,6 +906,9 @@
   function canvasDown(ev) {
     if (ev.button !== 0 || S.drag) return;
     const t = ev.target;
+    if (t.closest('.in-quick, .in-corner, .in-top, .in-msg')) return;
+    const q = S.el.root.querySelector('.in-quick');
+    if (q) q.remove();
     S.el.pill.hidden = true;
     const d = t.closest('.in-dot');
     if (d && d.dataset.dir === 'out') { ev.preventDefault(); startWire([d.dataset.node, d.dataset.port], ev); return; }
@@ -1136,8 +1139,79 @@
         if (edit((g) => Inside.disconnect(g, id))) emit('inside:wire-removed', { wire: id });
         return;
       }
-      if (S.quick) S.quick(d.from, ev);
+      quickAdd(d.from, ev);
     }
+  }
+
+  // Quick add: a wire dropped on empty canvas asks what to add there, and wires it to its first fitting input.
+  function quickAdd(from, ev) {
+    const old = S.el.root.querySelector('.in-quick');
+    if (old) old.remove();
+    const event = S.ctx.typeOf(from) === 'event';
+    const kinds = Object.values(Inside.catalog.kinds).filter((k) => (event ? k.role === 'action'
+      : Inside.inputsOf({ id: 'x', kind: k.kind, props: {} }).some((i) => !i.event)));
+    const r = S.el.view.getBoundingClientRect();
+    const at = toWorld(ev.clientX, ev.clientY);
+    const box = h('div', 'in-quick');
+    box.style.left = `${Math.min(ev.clientX - r.left, r.width - 260)}px`;
+    box.style.top = `${Math.min(ev.clientY - r.top, r.height - 300)}px`;
+    const input = h('input');
+    input.placeholder = event ? 'What happens then?' : 'Where does this value go?';
+    input.spellcheck = false;
+    const list = h('div', 'list');
+    box.append(input, list);
+    S.el.view.append(box);
+    let shown = [];
+    let on = 0;
+    const paint = () => {
+      const q = input.value.trim().toLowerCase();
+      shown = kinds.filter((k) => !q || k.title.toLowerCase().includes(q) || k.kind.includes(q)).slice(0, 40);
+      on = Math.min(on, Math.max(0, shown.length - 1));
+      list.textContent = '';
+      if (!shown.length) list.append(h('div', 'none', 'Nothing by that name'));
+      shown.forEach((k, i) => {
+        const it = h('div', `it${i === on ? ' on' : ''}`);
+        it.dataset.kind = k.kind;
+        it.style.setProperty('--g', GROUP[k.group] || C.muted);
+        it.append(icon(KIND_ICON[k.kind], '', k.kind === 'ref' ? -45 : 0), h('span', '', k.title), h('span', 'grp', k.group));
+        it.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); on = i; pick(); });
+        list.append(it);
+      });
+      const cur = list.children[on];
+      if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+    };
+    const close = () => box.remove();
+    const pick = () => {
+      const k = shown[on];
+      if (!k) return;
+      close();
+      let made = null;
+      addAt(k.kind, { x: at.x + 30, y: at.y - 50 }, (g, id) => {
+        const n = g.nodes.find((x) => x.id === id);
+        for (const inp of Inside.inputsOf(n)) {
+          if (!Inside.canConnect(g, from, [id, inp.name], owner()).ok) continue;
+          const opts = { owner: owner() };
+          if (inp.field === 'text') opts.at = typeof n.props[inp.name] === 'string' ? n.props[inp.name].length : 0;
+          if (inp.field === 'object') opts.key = pathOf(from).slice(-1)[0].replace(/[^\w-]/g, '') || 'value';
+          const next = Inside.connect(g, from, [id, inp.name], opts);
+          made = next.wires[next.wires.length - 1].id;
+          return next;
+        }
+        return g;
+      });
+      if (made) emit('inside:wire-added', { wire: made });
+    };
+    input.addEventListener('input', () => { on = 0; paint(); });
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'ArrowDown') { e.preventDefault(); on = Math.min(on + 1, shown.length - 1); paint(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); on = Math.max(on - 1, 0); paint(); }
+      else if (e.key === 'Enter') { e.preventDefault(); pick(); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); S.el.view.focus({ preventScroll: true }); }
+    });
+    input.addEventListener('blur', () => setTimeout(() => { if (box.isConnected && !box.contains(document.activeElement)) close(); }, 150));
+    paint();
+    input.focus();
   }
 
   function paletteDown(ev) {
