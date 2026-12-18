@@ -43,6 +43,25 @@ writePage('wire-me', page('Wire me', [
   { id: 'note', type: 'label', text: 'nothing yet', x: 0, y: 2, w: 8, h: 1 },
 ]));
 
+const Inside = createRequire(import.meta.url)(path.join(ROOT, 'builder/inside/model.js'));
+// The flow of the first agreed picture, on the practice site: click, call for a person, open their manager's page.
+const flow = {
+  nodes: [
+    { id: 'r1', kind: 'ref', x: 40, y: 260, props: { target: 'alias' } },
+    { id: 'n1', kind: 'request', x: 320, y: 80, props: { method: 'GET', url: '/practice/api/people/{{wire:w2}}' } },
+    { id: 'n2', kind: 'open', x: 820, y: 140, props: { url: '/practice/people/{{wire:w4}}' } },
+  ],
+  wires: [
+    { id: 'w1', from: ['@self', 'clicked'], to: ['n1', 'run'] }, { id: 'w2', from: ['r1', 'value'], to: ['n1', 'url'] },
+    { id: 'w3', from: ['n1', 'done'], to: ['n2', 'run'] }, { id: 'w4', from: ['n1', 'json.manager'], to: ['n2', 'url'] },
+  ],
+  pins: [],
+};
+writePage('see-boss', Inside.compile(page('See the boss', [
+  { id: 'alias', type: 'textbox', value: 'samr', remember: false, x: 0, y: 0, w: 6, h: 1 },
+  { id: 'boss', type: 'button', text: 'See the boss', x: 7, y: 0, w: 4, h: 1, inside: flow },
+])).page);
+
 server = spawn(process.execPath, ['server.js'], { cwd: tmp, env: { ...process.env, BANANA_PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
 let serverOut = '';
 server.stdout.on('data', (c) => { serverOut += c; });
@@ -147,7 +166,7 @@ const hooks = `(() => {
   const s0 = window.stepRan; window.stepRan = (ev) => { s0(ev); if (window.InsideView) InsideView.stepRan(ev); };
   for (const k of ['undo', 'redo']) { const f = window[k]; window[k] = () => { f(); if (window.InsideView && InsideView.isOpen()) InsideView.refresh(); }; }
   window.__events = []; for (const n of ['open', 'close', 'select', 'changed', 'node-added', 'wire-added', 'wire-removed', 'snap', 'step', 'refused'])
-    document.addEventListener('inside:' + n, (e) => window.__events.push(n));
+    document.addEventListener('inside:' + n, (e) => { window.__events.push(n); if (n === 'step') (window.__steps = window.__steps || []).push(e.detail.node + ':' + e.detail.phase + ':' + e.detail.ok); });
   window.__closed = []; window.insideClosed = (id) => window.__closed.push(id);
   return true; })()`;
 
@@ -282,10 +301,73 @@ try {
   // ---- the page on disk is what the model compiles ----
   await evaluate(`saveNow()`);
   const disk = readPage('wire-me');
-  const Inside = createRequire(import.meta.url)(path.join(ROOT, 'builder/inside/model.js'));
   yes('the saved page is compiled: compiling it again changes nothing', JSON.stringify(Inside.compile(disk).page) === JSON.stringify(disk));
   yes('...its click steps are the graph\'s, in order', JSON.stringify(disk.components[1].onClick.map((x) => [x.do, x.node])) === JSON.stringify([['request', 'n1'], ['status', qa]]), JSON.stringify(disk.components[1].onClick));
   yes('no errors on the page so far', errors.length === 0, errors.slice(0, 3).join(' | '));
+
+  // ======== the flow of the first picture ========
+  await evaluate(`InsideView.close(), true`);
+  const errors2 = await openBuilder('see-boss');
+  await evaluate(`InsideView.open('boss')`);
+  yes('a built flow shows: the ref, the call, the link, and four wires', await until(`document.querySelectorAll('.in-node:not(.in-edge)').length === 3 && document.querySelectorAll('path.in-wire').length === 4`));
+  yes('...the reference is a dashed box with its part\'s name', await evaluate(`(() => { const e = ${nodeQ('r1')}; return e.classList.contains('dashed') && getComputedStyle(e).borderTopStyle === 'dashed' && e.querySelector('.in-title').textContent === 'alias'; })()`));
+  yes('...the call\'s address holds a pill with the value now', await evaluate(`${boxQ('n1', 'url')}.querySelector('.in-hole')?.textContent === 'samr'`));
+  yes('...and a faint line under it with the filled address', await evaluate(`/= \\/practice\\/api\\/people\\/samr$/.test(${nodeQ('n1')}.querySelector('.in-becomes')?.textContent || '')`), await evaluate(`${nodeQ('n1')}.querySelector('.in-becomes')?.textContent`));
+  // What Test this call does (the panel's button): the call runs, and its answer is handed to the canvas.
+  await evaluate(`(async () => { const st = Inside.stepsOfNode(state.page, 'boss', 'n1')[0]; await state.app.run([{ ...st, once: false }]);
+    InsideView.setTested('n1', state.app.vars()[Inside.answerName(state.page, 'boss', 'n1')]); return true; })()`);
+  const rows = await until(`(() => { const r = [...${nodeQ('n1')}.querySelectorAll('.in-out[data-port]')].map((e) => e.dataset.port); return r.includes('json.manager') && r; })()`);
+  yes('a tested call lists its answer\'s fields as rows, each with a dot', rows && rows.includes('json.name') && !!(await evaluate(`!!${dotQ('n1', 'out', 'json.manager')}`)), JSON.stringify(rows));
+  yes('...with the gray badge: status and time, a green dot', await evaluate(`(() => { const b = ${nodeQ('n1')}.querySelector('.in-badge'); return !!b && /^200 · \\d+ ms$/.test(b.textContent) && getComputedStyle(b.querySelector('i')).backgroundColor === 'rgb(126, 231, 135)' && getComputedStyle(b).backgroundColor === 'rgb(52, 58, 68)'; })()`),
+    await evaluate(`${nodeQ('n1')}.querySelector('.in-badge')?.textContent`));
+  yes('...and the next node\'s pill shows the answer\'s value', await until(`${boxQ('n2', 'url')}.querySelector('.in-hole')?.textContent === 'mchen'`), await evaluate(`${boxQ('n2', 'url')}.textContent`));
+  yes('InsideView.tested gives the answer back', await evaluate(`InsideView.tested('n1').json.alias === 'samr'`));
+  // Run: the click lights the call, then the link, in order.
+  await evaluate(`window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; window.__steps = []; setMode('run'); true`);
+  yes('switching to Run keeps the inside open', await evaluate(`InsideView.isOpen() === 'boss'`));
+  await evaluate(`state.app.click('boss'), true`);
+  yes('Run lights the right nodes in order: the call, then the link', await until(`__steps.join() === 'n1:start:undefined,n1:end:true,n2:start:undefined,n2:end:true'`), await evaluate(`(window.__steps || []).join()`));
+  yes('...the link opened the manager\'s page', await until(`__opened[0] && __opened[0].endsWith('/practice/people/mchen')`), await evaluate(`JSON.stringify(__opened)`));
+  yes('...and a node that ran is marked', await until(`${nodeQ('n2')}.classList.contains('is-done') || __steps.length === 4`));
+  await evaluate(`state.app.set('alias', 'pdas'), true`);
+  yes('in Run, values show live: a changed text box shows in the pill', await until(`${boxQ('n1', 'url')}.querySelector('.in-hole')?.textContent === 'pdas'`, 4000), await evaluate(`${boxQ('n1', 'url')}.textContent`));
+  await evaluate(`setMode('design'), true`);
+
+  // ---- zoom: names stay readable ----
+  const minText = `(() => { const z = InsideView._debug().view.z; let min = 99, who = '';
+    for (const e of document.querySelectorAll('.in-world *')) {
+      if (![...e.childNodes].some((c) => c.nodeType === 3 && c.nodeValue.trim())) continue;
+      const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.display === 'none' || !e.getClientRects().length) continue;
+      const px = parseFloat(cs.fontSize) * z; if (px < min) { min = px; who = (e.className.baseVal ?? e.className) + ': ' + e.textContent.slice(0, 20); } }
+    return { z, min: Math.round(min * 100) / 100, who }; })()`;
+  const mid = { x: view.x + view.w / 2, y: view.y + view.h / 2 };
+  for (let k = 0; k < 12; k++) await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: mid.y, deltaX: 0, deltaY: 60, modifiers: 2 }, sid);
+  await sleep(200);
+  const small = await evaluate(minText);
+  yes('Ctrl + wheel zooms out to 40% at most', small.z === 0.4 && (await evaluate(`document.querySelector('.in-corner .pct').textContent`)) === '40%', JSON.stringify(small));
+  yes('...and every name on screen is still 11 px or more', small.min >= 10.95, JSON.stringify(small));
+  yes('...fields fold, the dots stay', await evaluate(`document.getElementById('inside').classList.contains('z-fold') && getComputedStyle(${dotQ('n2', 'in', 'url')}).visibility === 'visible'`));
+  for (const z of [0.6, 0.8, 0.95]) {
+    await evaluate(`(() => { const s = InsideView._debug(); return true; })()`);
+    for (let k = 0; k < 40; k++) { const now = await evaluate(`InsideView._debug().view.z`); if (now >= z) break; await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: mid.y, deltaX: 0, deltaY: -8, modifiers: 2 }, sid); }
+    await sleep(150);
+    const m = await evaluate(minText);
+    yes(`...at ${Math.round(m.z * 100)}% too`, m.min >= 10.95, JSON.stringify(m));
+  }
+  await click(await pos(`[...document.querySelectorAll('.in-corner button')].find((b) => b.textContent === 'Fit')`));
+  const fitted = await evaluate(`InsideView._debug().view`);
+  await evaluate(`InsideView.close(), InsideView.open('boss'), true`);
+  const back = await evaluate(`InsideView._debug().view`);
+  yes('the canvas remembers its pan and zoom per part', ['x', 'y', 'z'].every((k) => back[k] === fitted[k]) && !!(await evaluate(`localStorage.getItem('banana:inside-view:see-boss:boss')`)), JSON.stringify({ back, fitted }));
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: mid.y, deltaX: 30, deltaY: 50 }, sid);
+  await sleep(100);
+  const panned = await evaluate(`InsideView._debug().view`);
+  yes('a plain wheel pans', Math.abs(panned.x - (fitted.x - 30)) < 0.5 && Math.abs(panned.y - (fitted.y - 50)) < 0.5 && panned.z === fitted.z, JSON.stringify({ fitted, panned }));
+  // Duplicate keeps no holes nobody fills.
+  await click(await pos(`${nodeQ('n2')}.querySelector('.in-head')`));
+  await press('d', { meta: true });
+  yes('Ctrl/Cmd + D duplicates the selected node, without its holes', await until(`(() => { const g = InsideView.inside(); const c = g.nodes.find((n) => n.kind === 'open' && n.id !== 'n2'); return c && c.props.url === '/practice/people/' && state.page.components.length === 2; })()`));
+  yes('no errors on the second page', errors2.length === 0, errors2.slice(0, 3).join(' | '));
 } catch (e) {
   fails++;
   console.log('ERROR', e.stack || e);
