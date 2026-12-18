@@ -1,6 +1,6 @@
 // The local server, run from a throwaway copy of the project on a test port.
 //   node tests/server.test.mjs
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -60,8 +60,19 @@ let fails = 0, count = 0;
 const yes = (name, cond, detail = '') => { count++; if (!cond) fails++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`); };
 
 try {
-  const lsof = execFileSync('lsof', ['-nP', '-a', '-p', String(server.pid), '-iTCP', '-sTCP:LISTEN']).toString();
-  yes('listens on 127.0.0.1 only', lsof.includes(`127.0.0.1:${PORT} (LISTEN)`) && !lsof.includes('*:') && !lsof.includes('[::]'), lsof.trim().split('\n').slice(1).map((l) => l.split(/\s+/).slice(-2).join(' ')).join('; '));
+  // Asked the way another machine would: the port answers on 127.0.0.1 and on no other address
+  // of this computer. (No lsof or ss: this has to run the same on a Mac and on Linux.)
+  const reaches = (host) => new Promise((ok) => {
+    const s = net.connect({ host, port: PORT });
+    s.setTimeout(1500);
+    s.once('connect', () => { s.destroy(); ok(true); });
+    s.once('error', () => ok(false));
+    s.once('timeout', () => { s.destroy(); ok(false); });
+  });
+  const outside = Object.values(os.networkInterfaces()).flat().filter((a) => a && !a.internal && a.family === 'IPv4').map((a) => a.address);
+  const answering = [];
+  for (const host of ['::1', ...outside]) if (await reaches(host)) answering.push(host);
+  yes('listens on 127.0.0.1 only', (await reaches('127.0.0.1')) && answering.length === 0, `also tried ::1 ${outside.join(' ')}: ${answering.length ? 'ANSWERS on ' + answering.join(' ') : 'none answers'}`);
 
   const home = await req('GET', '/');
   yes('the builder page loads', home.status === 200 && home.text.includes('Banana Studio'));
