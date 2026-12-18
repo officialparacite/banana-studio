@@ -342,6 +342,19 @@ try {
   yes('...with the gray badge: status and time, a green dot', await evaluate(`(() => { const b = ${nodeQ('n1')}.querySelector('.in-badge'); return !!b && /^200 · \\d+ ms$/.test(b.textContent) && getComputedStyle(b.querySelector('i')).backgroundColor === 'rgb(126, 231, 135)' && getComputedStyle(b).backgroundColor === 'rgb(52, 58, 68)'; })()`),
     await evaluate(`${nodeQ('n1')}.querySelector('.in-badge')?.textContent`));
   yes('...and the next node\'s pill shows the answer\'s value', await until(`${boxQ('n2', 'url')}.querySelector('.in-hole')?.textContent === 'mchen'`), await evaluate(`${boxQ('n2', 'url')}.textContent`));
+  if (process.env.SHOT) { // a picture of the canvas, for a look by eye: SHOT=/path/picture.png
+    await evaluate(`(() => { const n = InsideView.inside(); return true; })()`);
+    const shot = await send('Page.captureScreenshot', { format: 'png' }, sid);
+    fs.writeFileSync(process.env.SHOT, Buffer.from(shot.data, 'base64'));
+    await evaluate(`(() => { document.querySelector('.in-corner .pct').click(); return true; })()`);
+    await sleep(100);
+    const d = await evaluate(`(() => { const r = ${nodeQ('r1')}.getBoundingClientRect(); const c = document.querySelector('.in-canvas').getBoundingClientRect(); return { dx: r.left - (c.left + 200), dy: r.top - (c.top + 330) }; })()`);
+    await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 700, y: 500, deltaX: d.dx, deltaY: d.dy }, sid);
+    await sleep(150);
+    const shot2 = await send('Page.captureScreenshot', { format: 'png' }, sid);
+    fs.writeFileSync(process.env.SHOT.replace(/\.png$/, '-100.png'), Buffer.from(shot2.data, 'base64'));
+    await evaluate(`(() => { [...document.querySelectorAll('.in-corner button')].find((b) => b.textContent === 'Fit').click(); return true; })()`);
+  }
   yes('InsideView.tested gives the answer back', await evaluate(`InsideView.tested('n1').json.alias === 'samr'`));
   // Run: the click lights the call, then the link, in order.
   await evaluate(`window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; window.__steps = []; setMode('run'); true`);
