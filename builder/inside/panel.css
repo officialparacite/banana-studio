@@ -3,8 +3,8 @@
   border-left: 1px solid #343a44; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 .ip *, .ip *::before { box-sizing: border-box; }
 .ip-tabs { display: flex; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid #343a44; flex: none; }
-.ip-tab { background: none; border: 0; border-bottom: 2px solid transparent; color: #a3acb9; padding: 6px 10px 8px; font: inherit; font-weight: 600; cursor: pointer; }
-.ip-tab:hover { color: #e6e9ee; }
+.ip-tab { background: none; border: 0; border-radius: 0; box-shadow: none; border-bottom: 2px solid transparent; color: #a3acb9; padding: 6px 10px 8px; font: inherit; font-weight: 600; cursor: pointer; }
+.ip-tab:hover, .ip-tab:focus { color: #e6e9ee; background: none; }
 .ip-tab.on { color: #e6e9ee; border-bottom-color: #b392ff; }
 .ip-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 12px 24px; }
 .ip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }

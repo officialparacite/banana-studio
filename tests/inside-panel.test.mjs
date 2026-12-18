@@ -360,6 +360,14 @@ try {
   yes('the page itself: its title, "This page", and no problems', await text('.ip-title') === 'Panel page' && await text('.ip-tag') === 'This page' && await text('.ip-problems .ip-hint') === 'No problems here.', `${await text('.ip-title')} / ${await text('.ip-tag')}`);
   await evaluate(sid, `InsideView.open('button1')`);
 
+  // ---- the column made a moment after "open" ----
+  const late = await evaluate(sid, `(async () => { InsideView.close(); const box = document.getElementById('inside'); box.querySelector('.in-right').remove();
+    InsideView.open('button1');
+    box.innerHTML = '<div class="in-right" style="height: 100%"></div>';
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return (box.querySelector('.in-right .ip-title') || { textContent: null }).textContent; })()`);
+  yes('a column the canvas makes just after it opens is still filled', late === 'button1', String(late));
+
   // ---- closing ----
   await evaluate(sid, `InsideView.close()`);
   yes('closing the inside empties the panel', await evaluate(sid, `${R}.childNodes.length`) === 0);

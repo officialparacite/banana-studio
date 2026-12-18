@@ -630,7 +630,9 @@
   function init() {
     if (started) return;
     started = true;
-    for (const name of ['inside:open', 'inside:select', 'inside:changed']) document.addEventListener(name, () => draw());
+    for (const name of ['inside:select', 'inside:changed']) document.addEventListener(name, () => draw());
+    // The canvas may make the panel's column just after it says it opened: then draw a moment later.
+    document.addEventListener('inside:open', () => { if (column()) draw(); else requestAnimationFrame(() => draw()); });
     document.addEventListener('inside:close', () => { const root = column(); if (root && view()) root.textContent = ''; });
     // In Run, a finished step may have new values to show. A box being typed in is left alone.
     document.addEventListener('inside:step', (ev) => {
