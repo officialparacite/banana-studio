@@ -48,7 +48,7 @@ body.inside-open main { display: block; position: relative; }
 .in-back:hover { border-color: var(--acc); }
 .in-crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
 .in-crumbs .pg { color: var(--mu); font-weight: 500; }
-.in-crumbs .sep { width: 11px; height: 11px; color: var(--fa); }
+.in-crumbs .in-sep { width: 11px; height: 11px; color: var(--fa); }
 .in-crumbs b { font-weight: 600; }
 .in-legend { display: flex; gap: 16px; color: var(--mu); font-size: 12px; overflow: hidden; }
 .in-legend .lg { display: flex; align-items: center; gap: 8px; }
@@ -121,12 +121,13 @@ input.in-in[type='color'] { width: 40px; padding: 0; }
 .in-out .k { flex: none; min-width: 96px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .in-out .k.ev { color: #b392ff; min-width: 0; margin-left: auto; }
 .in-out .v { flex: 1; min-width: 0; color: var(--mu); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.in-out + .in-out { margin-top: -5px; }
 .in-out.result { justify-content: flex-end; margin: 2px -13px -10px; padding: 6px 16px 7px; border-top: 1px solid var(--node-edge); }
 .in-out.result .eq { color: var(--fa); margin-right: auto; }
 .in-out.result .val { font-weight: 500; }
 .in-fold, .in-more { padding: 0; background: none; border: 0; color: var(--fa); cursor: pointer; font-size: 12px; }
 .in-fold { width: 14px; margin-left: -18px; }
-.in-more { text-align: left; }
+.in-more { text-align: left; align-self: flex-start; }
 .in-more:hover, .in-fold:hover { color: var(--tx); }
 .in-plabel { position: absolute; top: -9px; font: 500 11px var(--mono); color: #b392ff; pointer-events: none; }
 .in-plabel.l { right: calc(100% + 9px); }
@@ -199,6 +200,7 @@ input.in-in[type='color'] { width: 40px; padding: 0; }
 .z-fold .in-body * { visibility: hidden; }
 .z-fold .in-body .in-dot { visibility: visible; }
 .z-fold .in-body { gap: 0; }
+.z-fold .in-body > :not(:has(.in-dot.on)) { display: none; }
 .z-fold .in-body > * { min-height: 0 !important; height: calc(14px / var(--z)); margin: 0; padding-top: 0; padding-bottom: 0; border: 0; overflow: visible; }
 .z-fold .in-field { display: block; position: relative; }
 .z-fold .in-field > :not(.in-box) { display: none; }

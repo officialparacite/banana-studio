@@ -297,7 +297,7 @@
     const o = owner();
     const c = S.el.crumbs;
     c.textContent = '';
-    c.append(h('span', 'pg', state.page.title || state.name || 'page'), icon('chevR', 'sep'));
+    c.append(h('span', 'pg', state.page.title || state.name || 'page'), icon('chevR', 'in-sep'));
     if (S.owner === Inside.PAGE) c.append(h('b', '', 'The page'));
     else c.append(h('b', '', S.owner), h('span', 'chip', typeName(o)));
   }
@@ -571,10 +571,11 @@
       const next = rows[i + 1];
       stack = stack.filter((s) => s.depth < r.depth);
       const folded = stack.some((s) => s.depth >= 1 && !S.open.has(`${n.id}:${s.name}`));
+      const underMore = stack.some((s) => s.more);
       stack.push(r);
       const wired = wiredOut(g, n.id, r.name);
       if (folded && !wired) return;
-      if (r.more && !showMore && !wired) { hiddenMore++; return; }
+      if ((r.more || underMore) && !showMore && !wired) { if (!underMore) hiddenMore++; return; }
       const row = h('div', `in-out${r.event ? ' ev' : ''}`);
       row.dataset.port = r.name;
       row.style.setProperty('--d', String(r.depth || 0));
