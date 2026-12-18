@@ -1,0 +1,135 @@
+{
+  "title": "06.03 · Match pulls a number out of a text",
+  "description": "From \"Order #1234 is on its way\", Match gives 1234.",
+  "note": "Chapter 6, Text. The pattern \\d+ means \"one or more digits\": change the text and the number follows. Take the digits out and the label is empty, because nothing found gives an empty text.",
+  "group": "Factory 06 · Text",
+  "host": "https://example.com",
+  "path": "/banana/factory-06-03-match-a-number",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Match: pull a piece out of a text with a pattern.\nFor: getting one piece out of a longer text.\nIn: a text and a pattern (a regular expression). Here \\d+, for digits.\nOut: the first piece the pattern finds. Here 1234. Nothing found: empty.\nWhen: you know the shape, not the exact words. For a fixed word: Replace.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "line",
+      "type": "textbox",
+      "value": "Order #1234 is on its way",
+      "placeholder": "a line with a number in it",
+      "remember": false,
+      "note": "The text that Match looks through.",
+      "w": 16
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "numberLabel",
+      "type": "label",
+      "text": "Order number:",
+      "note": "Says what the next label shows.",
+      "w": 7
+    },
+    {
+      "h": 1,
+      "x": 7,
+      "y": 11,
+      "id": "number",
+      "type": "label",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Go inside: Match is wired into this text.",
+      "w": 10,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 80,
+            "props": {
+              "target": "line",
+              "note": "The line typed in the box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "match",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "text": "{{wire:w1}}",
+              "pattern": "\\d+",
+              "note": "Finds the first run of digits: the order number."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "text"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "text"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "pattern",
+            "name": "Pattern"
+          }
+        ],
+        "fed": [
+          "text"
+        ]
+      },
+      "text": "{{line | match('\\\\d+')}}"
+    }
+  ]
+}

@@ -1,0 +1,289 @@
+{
+  "title": "07.07 · A call that fails",
+  "description": "Look up user 99, who is not there: the call fails with 404, the steps keep going, and the label says so in plain words.",
+  "note": "JSONPlaceholder has users 1 to 10, so /users/99 answers 404. Without \"Keep going if it fails\" everything stops at the call and the label never changes. With it ticked, the next component still runs: go inside the button to see If look at the call's ok and go along yes or no. Try 99, then 3.",
+  "group": "Factory 07 · Calls",
+  "host": "https://example.com",
+  "path": "/banana/factory-07-07-a-call-that-fails",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "A call that fails: keep going, and tell the user.\nFor: calls that may not find what was asked for.\nIn: a typed number in the address. 99 is not there.\nOut: status 404 and ok = no. If reads ok and picks the message.\nWhen: a miss is normal and needs kind words. Not to hide real errors.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "number",
+      "type": "textbox",
+      "value": "99",
+      "placeholder": "1 to 10, or 99",
+      "remember": false,
+      "note": "The number to look up. 1 to 10 are there; 99 is not.",
+      "w": 6
+    },
+    {
+      "h": 1,
+      "x": 7,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Look up",
+      "style": "primary",
+      "note": "Go inside: the call keeps going when it fails, and If picks what to say.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "number",
+              "note": "The number typed in the text box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://jsonplaceholder.typicode.com/users/{{wire:w5}}",
+              "as": "user",
+              "continueOnError": true,
+              "note": "Asks for that user. Keep going if it fails is ticked, so a 404 does not stop what comes after."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "if",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "left": "{{wire:w6}}",
+              "op": "is",
+              "right": "true",
+              "note": "Did the call work? Looks at its ok: yes for 200, no for 404."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "set",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "target": "result",
+              "value": "Found: {{wire:w7}}",
+              "note": "On yes: the user's name goes into the label."
+            }
+          },
+          {
+            "id": "n5",
+            "kind": "set",
+            "x": 840,
+            "y": 220,
+            "props": {
+              "target": "result",
+              "value": "No user has the number {{wire:w9}}. The site answered {{wire:w8}}.",
+              "note": "On no: a plain message with the number and the status the site gave."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "yes"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n3",
+              "no"
+            ],
+            "to": [
+              "n5",
+              "run"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "url"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n2",
+              "ok"
+            ],
+            "to": [
+              "n3",
+              "left"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n2",
+              "json.name"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          },
+          {
+            "id": "w8",
+            "from": [
+              "n2",
+              "status"
+            ],
+            "to": [
+              "n5",
+              "value"
+            ]
+          },
+          {
+            "id": "w9",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n5",
+              "value"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "continueOnError",
+            "name": "Keep going if it fails"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://jsonplaceholder.typicode.com/users/{{number}}",
+          "as": "user",
+          "continueOnError": true,
+          "note": "Asks for that user. Keep going if it fails is ticked, so a 404 does not stop what comes after.",
+          "node": "n2"
+        },
+        {
+          "do": "if",
+          "left": "{{user.ok}}",
+          "op": "is",
+          "right": "true",
+          "note": "Did the call work? Looks at its ok: yes for 200, no for 404.",
+          "then": [
+            {
+              "do": "set",
+              "target": "result",
+              "value": "Found: {{user.json.name}}",
+              "note": "On yes: the user's name goes into the label.",
+              "node": "n4"
+            }
+          ],
+          "else": [
+            {
+              "do": "set",
+              "target": "result",
+              "value": "No user has the number {{number}}. The site answered {{user.status}}.",
+              "note": "On no: a plain message with the number and the status the site gave.",
+              "node": "n5"
+            }
+          ],
+          "node": "n3"
+        }
+      ]
+    },
+    {
+      "h": 2,
+      "x": 0,
+      "y": 11,
+      "id": "result",
+      "type": "label",
+      "text": "Press Look up.",
+      "note": "The name when the user is there, or a plain message when not.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 14,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call with its status number and time, and any error.",
+      "w": 30
+    }
+  ]
+}

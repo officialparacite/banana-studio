@@ -1,0 +1,177 @@
+{
+  "title": "02.04 · A table's row clicked",
+  "description": "A table whose \"row clicked\" is wired to Put into a part, so a label names the person in the clicked row.",
+  "note": "Chapter 2, Going inside: events. Press Run and click a row: the label names that person. Go inside the table: \"row clicked\" runs Put into a part, and the name field of the clicked row is wired into its Value. The second, lower wire is not an event: it only gives the table its rows, from the JSON box.",
+  "group": "Factory 02 · Going inside: events",
+  "host": "https://example.com",
+  "path": "/banana/factory-02-04-table-row-clicked",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "A table's row clicked: when a row is clicked, do this.\nFor: acting on the one row a person picks from a list.\nIn: a click on a row: the event \"row clicked\", and the clicked row.\nOut: whatever is wired to it runs. Here: the row's name goes into a label.\nWhen: rows lead somewhere: details, a link. Not for rows only to read.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 6,
+      "x": 0,
+      "y": 9,
+      "id": "team",
+      "type": "table",
+      "columns": [
+        {
+          "key": "name",
+          "title": "Name"
+        },
+        {
+          "key": "city",
+          "title": "City"
+        }
+      ],
+      "empty": "No rows yet",
+      "note": "Go inside: its \"row clicked\" is wired to Put into a part.",
+      "w": 17,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "set",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "picked",
+              "value": "You clicked {{wire:w2}}",
+              "note": "Puts \"You clicked \" and the name in the clicked row into the label."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "people",
+              "note": "The list in the JSON box. It is wired into the table's Rows, so the table has something to click."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "rowClicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "@self",
+              "selected.name"
+            ],
+            "to": [
+              "n1",
+              "value"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "rows"
+            ]
+          }
+        ],
+        "pins": [],
+        "fed": [
+          "rows"
+        ]
+      },
+      "onSelect": [
+        {
+          "do": "set",
+          "target": "picked",
+          "value": "You clicked {{team.selected.name}}",
+          "note": "Puts \"You clicked \" and the name in the clicked row into the label.",
+          "node": "n1"
+        }
+      ],
+      "rows": "{{people}}"
+    },
+    {
+      "h": 6,
+      "x": 18,
+      "y": 9,
+      "id": "people",
+      "type": "json",
+      "value": [
+        {
+          "name": "Ada Moreau",
+          "city": "Lyon"
+        },
+        {
+          "name": "Ben Okoro",
+          "city": "Leeds"
+        },
+        {
+          "name": "Chloe Tanaka",
+          "city": "Osaka"
+        }
+      ],
+      "note": "Three made-up people. The table takes its rows from this box.",
+      "w": 12
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 16,
+      "id": "picked",
+      "type": "label",
+      "text": "No row clicked yet.",
+      "note": "Gets \"You clicked ...\" with the name in the clicked row.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 18,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing to report yet. Errors would show here.",
+      "note": "Stays quiet here: Put into a part writes no line. An error would show up in it.",
+      "w": 30
+    }
+  ]
+}

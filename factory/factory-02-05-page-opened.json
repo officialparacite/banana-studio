@@ -1,0 +1,98 @@
+{
+  "title": "02.05 · The page's opened",
+  "description": "The page's own \"opened\" is wired to Put into a part, so a label is filled in by itself when the page opens.",
+  "note": "Chapter 2, Going inside: events. Press Run: the label is filled in at once, with nobody clicking. The page has an inside of its own: in Design, click an empty spot of the page and choose Go inside. There, \"opened\" runs Put into a part.",
+  "group": "Factory 02 · Going inside: events",
+  "host": "https://example.com",
+  "path": "/banana/factory-02-05-page-opened",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "The page's opened: when the page opens, do this.\nFor: work that should run by itself, once, at the start.\nIn: nothing from the person: the page gives the event \"opened\".\nOut: whatever is wired to it runs. Here: a label gets the time of opening.\nWhen: the page should arrive ready. Not for work that changes data.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "shown",
+      "type": "label",
+      "text": "Waiting for the page to open.",
+      "note": "Gets \"Opened at ...\" once, when the page opens.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 11,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing to report yet. Errors would show here.",
+      "note": "Stays quiet here: Put into a part writes no line. An error would show up in it.",
+      "w": 30
+    }
+  ],
+  "inside": {
+    "nodes": [
+      {
+        "id": "n1",
+        "kind": "set",
+        "x": 320,
+        "y": 80,
+        "props": {
+          "target": "shown",
+          "value": "Opened at {{now | date('HH:mm:ss')}}. This ran by itself, once.",
+          "note": "Puts the time the page opened into the label."
+        }
+      }
+    ],
+    "wires": [
+      {
+        "id": "w1",
+        "from": [
+          "@self",
+          "opened"
+        ],
+        "to": [
+          "n1",
+          "run"
+        ]
+      }
+    ],
+    "pins": []
+  },
+  "onLoad": [
+    {
+      "do": "set",
+      "target": "shown",
+      "value": "Opened at {{now | date('HH:mm:ss')}}. This ran by itself, once.",
+      "note": "Puts the time the page opened into the label.",
+      "node": "n1"
+    }
+  ]
+}

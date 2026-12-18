@@ -1,0 +1,263 @@
+{
+  "title": "07.03 · Several fields, several parts",
+  "description": "One call for a made-up product; its name, price and picture each go to a part of their own.",
+  "note": "DummyJSON (dummyjson.com) is a free practice shop with made-up products: no key, no sign-in. Go inside the button: three wires leave the same Call an API, one per field (title, price, thumbnail), and each ends in its own Put into a part.",
+  "group": "Factory 07 · Calls",
+  "host": "https://example.com",
+  "path": "/banana/factory-07-03-several-fields-several-parts",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Several fields, several parts: one answer feeds many parts.\nFor: showing more than one thing from the same answer.\nIn: only the address of the product.\nOut: JSON with many fields. Three are used: title, price, thumbnail.\nWhen: one call holds all you need. Don't call three times for three fields.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Get the product",
+      "style": "primary",
+      "note": "Go inside: one call, then three Put into a part, one per field.",
+      "w": 8,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://dummyjson.com/products/1",
+              "as": "product",
+              "note": "Asks for product number 1. The answer holds every field used here."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "name",
+              "value": "{{wire:w5}}",
+              "note": "The title field goes into the bold label."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "set",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "target": "price",
+              "value": "Price: {{wire:w6}}",
+              "note": "The price field goes into the green badge, after the word Price."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "set",
+            "x": 1100,
+            "y": 80,
+            "props": {
+              "target": "picture",
+              "value": "{{wire:w7}}",
+              "note": "The thumbnail field is a picture address: the image shows it."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "done"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n3",
+              "done"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n1",
+              "json.title"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n1",
+              "json.price"
+            ],
+            "to": [
+              "n3",
+              "value"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n1",
+              "json.thumbnail"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n1",
+            "field": "url",
+            "name": "Address to ask"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://dummyjson.com/products/1",
+          "as": "product",
+          "note": "Asks for product number 1. The answer holds every field used here.",
+          "node": "n1"
+        },
+        {
+          "do": "set",
+          "target": "name",
+          "value": "{{product.json.title}}",
+          "note": "The title field goes into the bold label.",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "price",
+          "value": "Price: {{product.json.price}}",
+          "note": "The price field goes into the green badge, after the word Price.",
+          "node": "n3"
+        },
+        {
+          "do": "set",
+          "target": "picture",
+          "value": "{{product.json.thumbnail}}",
+          "note": "The thumbnail field is a picture address: the image shows it.",
+          "node": "n4"
+        }
+      ]
+    },
+    {
+      "h": 6,
+      "x": 0,
+      "y": 11,
+      "id": "picture",
+      "type": "image",
+      "src": "",
+      "fit": "contain",
+      "alt": "The product",
+      "note": "Gets the thumbnail field: the address of a picture. Hidden until then.",
+      "w": 6
+    },
+    {
+      "h": 2,
+      "x": 7,
+      "y": 11,
+      "id": "name",
+      "type": "label",
+      "text": "Press the button.",
+      "look": {
+        "bold": true
+      },
+      "note": "Gets the title field: the product's name.",
+      "w": 23
+    },
+    {
+      "h": 1,
+      "x": 7,
+      "y": 13,
+      "id": "price",
+      "type": "badge",
+      "text": "Price: ?",
+      "tone": "green",
+      "note": "Gets the price field, a number.",
+      "w": 8
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 18,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call with its status number and time, and any error.",
+      "w": 30
+    }
+  ]
+}

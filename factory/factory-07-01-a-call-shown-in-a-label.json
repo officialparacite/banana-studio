@@ -1,0 +1,157 @@
+{
+  "title": "07.01 · A call shown in a label",
+  "description": "Press the button: one call asks a fixed address for a post, and its title lands in a label.",
+  "note": "The smallest call there is. JSONPlaceholder (jsonplaceholder.typicode.com) is a free practice site with made-up posts: no key, no sign-in. Go inside the button: clicked runs Call an API, and a wire takes the title of the answer to the label.",
+  "group": "Factory 07 · Calls",
+  "host": "https://example.com",
+  "path": "/banana/factory-07-01-a-call-shown-in-a-label",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 9
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "A call shown in a label: ask an address, show one field.\nFor: getting data from a web address and showing it.\nIn: only the address, typed into Call an API. The method stays GET.\nOut: status 200 and JSON with userId, id, title, body. The title goes to the label.\nWhen: the address never changes. For a typed value in it, see 07.02.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 6
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 10,
+      "id": "go",
+      "type": "button",
+      "text": "Get the post",
+      "style": "primary",
+      "note": "Go inside: clicked runs the call, then Put into a part.",
+      "w": 8,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://jsonplaceholder.typicode.com/posts/1",
+              "as": "post",
+              "note": "Asks for post number 1. Nothing goes in but the address."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "title",
+              "value": "Title: {{wire:w3}}",
+              "note": "Puts the title of the answer into the label."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "done"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n1",
+              "json.title"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n1",
+            "field": "url",
+            "name": "Address to ask"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://jsonplaceholder.typicode.com/posts/1",
+          "as": "post",
+          "note": "Asks for post number 1. Nothing goes in but the address.",
+          "node": "n1"
+        },
+        {
+          "do": "set",
+          "target": "title",
+          "value": "Title: {{post.json.title}}",
+          "note": "Puts the title of the answer into the label.",
+          "node": "n2"
+        }
+      ]
+    },
+    {
+      "h": 2,
+      "x": 0,
+      "y": 12,
+      "id": "title",
+      "type": "label",
+      "text": "Press the button.",
+      "note": "The title field of the answer is put here.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 15,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call with its status number and time, and any error.",
+      "w": 30
+    }
+  ]
+}

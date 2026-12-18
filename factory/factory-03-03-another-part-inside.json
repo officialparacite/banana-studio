@@ -1,0 +1,97 @@
+{
+  "title": "03.03 · Another part inside",
+  "description": "A label that follows a text box as you type: the text box is brought inside the label.",
+  "note": "Chapter 3, Values and wires. Go inside the label. The component \"A part of the page\" stands for the text box, and its \"value\" dot is wired to the label's own Text. No event is wired, so the label follows every key you type.",
+  "group": "Factory 03 · Values and wires",
+  "host": "https://example.com",
+  "path": "/banana/factory-03-03-another-part-inside",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Another part inside: reach a value that lives elsewhere.\nFor: using the value of a part other than the one you are inside.\nIn: the text box, brought in with \"A part of the page\".\nOut: its value, live. Here it becomes the label's own text.\nWhen: the value you need belongs to another part, not to this one.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "name",
+      "type": "textbox",
+      "value": "Mira",
+      "placeholder": "Type a name",
+      "remember": false,
+      "note": "Type here. The label below follows it, with no Enter and no button.",
+      "w": 16
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "echo",
+      "type": "label",
+      "text": "{{name}}",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Go inside: the text box is brought in, and its value is wired to this label's Text.",
+      "w": 30,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 80,
+            "props": {
+              "target": "name",
+              "note": "Stands for the text box \"name\". Its value dot gives what is typed there."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "text"
+            ]
+          }
+        ],
+        "pins": [],
+        "fed": [
+          "text"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "title": "02.02 · A text box's Enter",
+  "description": "A text box whose \"Enter pressed\" is wired to Put into a part, so the label changes only when Enter is pressed.",
+  "note": "Chapter 2, Going inside: events. Press Run, type a word, and see that nothing happens until you press Enter. Go inside the text box: \"Enter pressed\" runs Put into a part, and the box's own value is wired into its Value, after the typed words \"You typed: \".",
+  "group": "Factory 02 · Going inside: events",
+  "host": "https://example.com",
+  "path": "/banana/factory-02-02-text-box-enter",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "A text box's Enter: when Enter is pressed, do this.\nFor: doing something once the person has finished typing.\nIn: the Enter key: the event \"Enter pressed\", and the box's value.\nOut: whatever is wired to it runs. Here: the text goes into a label.\nWhen: a box has one job, like a search. A text box has no \"changed\".",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "word",
+      "type": "textbox",
+      "placeholder": "Type a word, then press Enter",
+      "remember": false,
+      "note": "Go inside: its \"Enter pressed\" is wired to Put into a part.",
+      "w": 16,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "set",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "shown",
+              "value": "You typed: {{wire:w2}}",
+              "note": "Puts \"You typed: \" and the text of the box into the label."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "enter"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "@self",
+              "value"
+            ],
+            "to": [
+              "n1",
+              "value"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onEnter": [
+        {
+          "do": "set",
+          "target": "shown",
+          "value": "You typed: {{word}}",
+          "note": "Puts \"You typed: \" and the text of the box into the label.",
+          "node": "n1"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "shown",
+      "type": "label",
+      "text": "Nothing yet. Press Enter in the box.",
+      "note": "Gets \"You typed: ...\" each time Enter is pressed, and not before.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 13,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing to report yet. Errors would show here.",
+      "note": "Stays quiet here: Put into a part writes no line. An error would show up in it.",
+      "w": 30
+    }
+  ]
+}

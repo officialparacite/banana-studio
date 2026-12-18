@@ -1,0 +1,104 @@
+{
+  "title": "01.05 · Table and JSON box",
+  "description": "A JSON box that holds a list of three made-up people, and a table that shows the same list as rows.",
+  "note": "Chapter 1, Parts and looks. The JSON box shows a value just as it is; the table shows a list as rows, with the columns you pick. Here the table's Rows name the JSON box in double braces, so it shows that list. Press Run and click a row: the label names it.",
+  "group": "Factory 01 · Parts and looks",
+  "host": "https://example.com",
+  "path": "/banana/factory-01-05-table-and-json-box",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Table and JSON box: showing a list.\nFor: showing data: a list as rows, or any value as it is.\nIn: a list of things with named fields, such as name and city.\nOut: the rows, and the row that was clicked (its \"selected\").\nWhen: rows for people to read: a table. To look into a value: a JSON box.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 8,
+      "x": 0,
+      "y": 9,
+      "id": "people",
+      "type": "json",
+      "value": [
+        {
+          "name": "Ada Moreau",
+          "city": "Lyon",
+          "tickets": 3
+        },
+        {
+          "name": "Ben Okoro",
+          "city": "Leeds",
+          "tickets": 0
+        },
+        {
+          "name": "Chloe Tanaka",
+          "city": "Osaka",
+          "tickets": 5
+        }
+      ],
+      "note": "A JSON box holding a list of three people. It shows the value exactly as it is, fields and all.",
+      "w": 12
+    },
+    {
+      "h": 6,
+      "x": 13,
+      "y": 9,
+      "id": "team",
+      "type": "table",
+      "rows": "{{people}}",
+      "columns": [
+        {
+          "key": "name",
+          "title": "Name"
+        },
+        {
+          "key": "city",
+          "title": "City"
+        },
+        {
+          "key": "tickets",
+          "title": "Open tickets"
+        }
+      ],
+      "empty": "No rows yet",
+      "note": "Shows the list in the JSON box as rows. Columns picks the fields and gives each a title.",
+      "w": 17
+    },
+    {
+      "h": 1,
+      "x": 13,
+      "y": 16,
+      "id": "picked",
+      "type": "label",
+      "text": "Clicked: {{team.selected.name | default('no row yet')}}",
+      "look": {
+        "color": "#64748b"
+      },
+      "note": "Names the clicked row: the table keeps it as \"selected\".",
+      "w": 17
+    }
+  ]
+}

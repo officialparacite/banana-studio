@@ -1,0 +1,99 @@
+{
+  "title": "01.06 · Image and progress bar",
+  "description": "One picture shown two ways (whole, and filling its box), and two progress bars: one fixed, one that follows a text box.",
+  "note": "Chapter 1, Parts and looks. The picture is a public one from Wikimedia Commons (the thumbnail of Wikipedia's Banana article). Look at Fit on the two images, and at Value and Out of on the bars. Press Run and change the number in the box: the second bar follows.",
+  "group": "Factory 01 · Parts and looks",
+  "host": "https://example.com",
+  "path": "/banana/factory-01-06-image-and-progress-bar",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Image and progress bar: a picture, and how far along.\nFor: showing a picture by its address, and a part of a whole.\nIn: an https address for the image. A value and a maximum for the bar.\nOut: the picture. A filled bar, with the percent beside it if you like.\nWhen: a look says more than words. For an exact number, use a label.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 6,
+      "x": 0,
+      "y": 9,
+      "id": "whole",
+      "type": "image",
+      "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Bananavarieties.jpg/330px-Bananavarieties.jpg",
+      "fit": "contain",
+      "alt": "Bananas of several kinds",
+      "note": "Fit is contain: the whole picture shows, with room left over at the sides.",
+      "w": 14
+    },
+    {
+      "h": 6,
+      "x": 16,
+      "y": 9,
+      "id": "filled",
+      "type": "image",
+      "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Bananavarieties.jpg/330px-Bananavarieties.jpg",
+      "fit": "cover",
+      "alt": "Bananas of several kinds, cut to fill the box",
+      "note": "Fit is cover: the picture fills the box, and its edges are cut off.",
+      "w": 14
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 16,
+      "id": "fixed",
+      "type": "progress",
+      "value": 40,
+      "max": 100,
+      "showText": false,
+      "note": "A fixed bar: 40 out of 100, with the percent text turned off.",
+      "w": 30
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 18,
+      "id": "done",
+      "type": "textbox",
+      "value": "4",
+      "placeholder": "Done, 0 to 12",
+      "remember": false,
+      "note": "How many of 12 are done. The bar beside it reads this box.",
+      "w": 8
+    },
+    {
+      "h": 1,
+      "x": 9,
+      "y": 18,
+      "id": "bar",
+      "type": "progress",
+      "value": "{{done}}",
+      "max": 12,
+      "note": "Value names the box in double braces and Out of is 12, so 4 shows as 33%.",
+      "w": 21
+    }
+  ]
+}

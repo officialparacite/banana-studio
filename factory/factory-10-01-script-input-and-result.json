@@ -1,0 +1,226 @@
+{
+  "title": "10.01 · A Script changes its input",
+  "description": "Type words with commas, press the button, and a Script gives them back sorted.",
+  "note": "Chapter 10, Script. Go inside the button: the box is wired into \"Give it\" of the Script, and the code reads it as input. What the code returns is the result, and its fields sorted and count are wired on like the fields of a call.",
+  "group": "Factory 10 · Script",
+  "host": "https://example.com",
+  "path": "/banana/factory-10-01-script-input-and-result",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Script: your own JavaScript, with an input and a result.\nFor: a few lines of your own JavaScript in the middle of the wires.\nIn: one value, wired into \"Give it\". The code reads it as input.\nOut: what the code returns: the result. Here it has sorted and count.\nWhen: no component does the job, like sorting. See 10.03 for when not.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "fruits",
+      "type": "textbox",
+      "value": "pear, apple, fig, cherry",
+      "placeholder": "words with commas between",
+      "remember": false,
+      "note": "The words that go into the Script.",
+      "w": 16
+    },
+    {
+      "h": 1,
+      "x": 17,
+      "y": 9,
+      "id": "sort",
+      "type": "button",
+      "text": "Sort them",
+      "style": "primary",
+      "note": "Go inside: clicked runs the Script, then Put into a part, then a status line.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "fruits",
+              "note": "The words typed in the box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "code",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "code": "// \"input\" is the text wired into \"Give it\".\nconst words = String(input).split(',').map((w) => w.trim()).filter(Boolean);\nwords.sort();\n// What you return is the result. It can have fields: wire from result.sorted or result.count.\nreturn { sorted: words.join(', '), count: words.length };",
+              "as": "fruitList",
+              "note": "Cuts the text at the commas, sorts the words and counts them.",
+              "input": "{{wire:w4}}"
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "sorted",
+              "value": "Sorted: {{wire:w5}}",
+              "note": "The field \"sorted\" of the result, into the label."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "status",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "text": "The Script sorted {{wire:w6}} words.",
+              "note": "The field \"count\" of the result, in a status line."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "done"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "input"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n2",
+              "result.sorted"
+            ],
+            "to": [
+              "n3",
+              "value"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n2",
+              "result.count"
+            ],
+            "to": [
+              "n4",
+              "text"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "code",
+          "code": "// \"input\" is the text wired into \"Give it\".\nconst words = String(input).split(',').map((w) => w.trim()).filter(Boolean);\nwords.sort();\n// What you return is the result. It can have fields: wire from result.sorted or result.count.\nreturn { sorted: words.join(', '), count: words.length };",
+          "as": "fruitList",
+          "note": "Cuts the text at the commas, sorts the words and counts them.",
+          "input": "{{fruits}}",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "sorted",
+          "value": "Sorted: {{fruitList.sorted}}",
+          "note": "The field \"sorted\" of the result, into the label.",
+          "node": "n3"
+        },
+        {
+          "do": "status",
+          "text": "The Script sorted {{fruitList.count}} words.",
+          "note": "The field \"count\" of the result, in a status line.",
+          "node": "n4"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "sorted",
+      "type": "label",
+      "text": "Press Sort them.",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "The sorted words, put here from the result of the Script.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 13,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Says how many words the Script counted, or what went wrong in the code.",
+      "w": 30
+    }
+  ]
+}

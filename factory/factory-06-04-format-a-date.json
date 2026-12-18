@@ -1,0 +1,124 @@
+{
+  "title": "06.04 · Format a date",
+  "description": "Pick a day, and the label shows it the way people write it.",
+  "note": "Chapter 6, Text. A date picker gives a text like 2026-01-31, and Format a date turns it into 31 Jan 2026. Go inside the label and change the pinned format: try DD/MM/YYYY or MMM YYYY.",
+  "group": "Factory 06 · Text",
+  "host": "https://example.com",
+  "path": "/banana/factory-06-04-format-a-date",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Format a date: show a day the way you write it.\nFor: showing a date or a time in your own form.\nIn: a date (2026-01-31) and a format made of YYYY, MMM, MM, DD, HH, mm.\nOut: a text. Here \"31 Jan 2026\".\nWhen: a date is shown to a person. Keep the raw date for sums and calls.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "day",
+      "type": "date",
+      "value": "2026-01-31",
+      "remember": false,
+      "note": "The day to show. Its value is a text like 2026-01-31.",
+      "w": 8
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "pretty",
+      "type": "label",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Go inside: Format a date is wired into this text.",
+      "w": 30,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 80,
+            "props": {
+              "target": "day",
+              "note": "The day chosen in the date picker."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "date",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "value": "{{wire:w1}}",
+              "format": "DD MMM YYYY",
+              "note": "Writes the day as day, short month, year."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "text"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "format",
+            "name": "Format"
+          }
+        ],
+        "fed": [
+          "text"
+        ]
+      },
+      "text": "{{day | date('DD MMM YYYY')}}"
+    }
+  ]
+}

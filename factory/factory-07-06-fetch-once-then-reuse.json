@@ -1,0 +1,271 @@
+{
+  "title": "07.06 · Fetch once, then reuse",
+  "description": "Two calls in a row: the first fetches a token one time, the second sends it in a header on every press.",
+  "note": "httpbin's /uuid stands in for a site's token address: asked twice, it gives two different random texts. /bearer answers with the token it was sent. Press the button twice: the token stays the same, and the Status bar lists /bearer twice but /uuid once, because the first call has \"Fetch once, then reuse\" ticked and is not sent again while the page stays open. Go inside to find the tick under more options.",
+  "group": "Factory 07 · Calls",
+  "host": "https://example.com",
+  "path": "/banana/factory-07-06-fetch-once-then-reuse",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Fetch once, then reuse: get a token one time, send it every time.\nFor: sites that want a token, fetched first, with every call.\nIn: call 1: only its address. Call 2: the token of call 1, in a header.\nOut: call 1: a token (a random text). Call 2: the token the site got.\nWhen: a token stays good for a while. Untick it if each call needs a new one.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Call with the token",
+      "style": "primary",
+      "note": "Go inside: two calls. The first is fetched once, the second runs on every press.",
+      "w": 10,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://httpbin.org/uuid",
+              "as": "token",
+              "once": true,
+              "note": "Fetches the token. Fetch once, then reuse is ticked: later presses skip the call and get the same answer."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "request",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://httpbin.org/bearer",
+              "headers": {
+                "Authorization": "Bearer {{wire:w5}}"
+              },
+              "as": "check",
+              "note": "The call that needs the token. Its Authorization header is the word Bearer, then the token."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "set",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "target": "used",
+              "value": "Token in use: {{wire:w6}}",
+              "note": "Shows the token, so you can see it stay the same."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "set",
+            "x": 1100,
+            "y": 80,
+            "props": {
+              "target": "said",
+              "value": "The site got: {{wire:w8}}. Accepted: {{wire:w7}}",
+              "note": "Shows the token the site got and its yes or no."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "done"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n3",
+              "done"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n1",
+              "json.uuid"
+            ],
+            "to": [
+              "n2",
+              "headers"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n1",
+              "json.uuid"
+            ],
+            "to": [
+              "n3",
+              "value"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n2",
+              "json.authenticated"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          },
+          {
+            "id": "w8",
+            "from": [
+              "n2",
+              "json.token"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n1",
+            "field": "once",
+            "name": "Fetch the token once"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://httpbin.org/uuid",
+          "as": "token",
+          "once": true,
+          "note": "Fetches the token. Fetch once, then reuse is ticked: later presses skip the call and get the same answer.",
+          "node": "n1"
+        },
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://httpbin.org/bearer",
+          "headers": {
+            "Authorization": "Bearer {{token.json.uuid}}"
+          },
+          "as": "check",
+          "note": "The call that needs the token. Its Authorization header is the word Bearer, then the token.",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "used",
+          "value": "Token in use: {{token.json.uuid}}",
+          "note": "Shows the token, so you can see it stay the same.",
+          "node": "n3"
+        },
+        {
+          "do": "set",
+          "target": "said",
+          "value": "The site got: {{check.json.token}}. Accepted: {{check.json.authenticated}}",
+          "note": "Shows the token the site got and its yes or no.",
+          "node": "n4"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "used",
+      "type": "label",
+      "text": "Press the button, then press it again.",
+      "note": "The token of the first call. It stays the same on the second press.",
+      "w": 30
+    },
+    {
+      "h": 2,
+      "x": 0,
+      "y": 12,
+      "id": "said",
+      "type": "label",
+      "text": "",
+      "look": {
+        "color": "#64748b"
+      },
+      "note": "What the second call answered: the token the site got, and whether it took it.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 15,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call with its status number and time, and any error.",
+      "w": 30
+    }
+  ]
+}

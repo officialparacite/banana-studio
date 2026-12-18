@@ -1,0 +1,245 @@
+{
+  "title": "05.03 · If sends a click down one of two paths",
+  "description": "Press Continue with the box ticked, then without: the click takes the yes path or the no path.",
+  "note": "Chapter 5, Logic. Go inside the button: the click runs If, which has three dots on its right. Only one of \"yes\" and \"no\" runs, then \"done\" runs either way.",
+  "group": "Factory 05 · Logic",
+  "host": "https://example.com",
+  "path": "/banana/factory-05-03-if-yes-path-or-no-path",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "If: do one thing when yes, another when no.\nFor: a click that should do different things.\nIn: an event (the click) and a value to look at (the checkbox).\nOut: three events: yes, no, and done (after either one).\nWhen: the actions differ. To only pick a text, Choose (05.02) is smaller.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "agree",
+      "type": "checkbox",
+      "text": "I have read the rules",
+      "value": false,
+      "remember": false,
+      "note": "The value that If looks at: ticked is yes, empty is no.",
+      "w": 12
+    },
+    {
+      "h": 1,
+      "x": 13,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Continue",
+      "style": "primary",
+      "note": "Go inside: clicked runs If. Its yes and no dots each go to their own Put into a part.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "agree",
+              "note": "The checkbox: yes when ticked."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "if",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "left": "{{wire:w5}}",
+              "op": "yes",
+              "note": "Looks at the checkbox. Yes goes on along \"yes\", no along \"no\"."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "says",
+              "value": "Yes path: thanks, going on.",
+              "note": "Runs only on the yes path."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "set",
+            "x": 580,
+            "y": 220,
+            "props": {
+              "target": "says",
+              "value": "No path: please tick the box first.",
+              "note": "Runs only on the no path."
+            }
+          },
+          {
+            "id": "n5",
+            "kind": "status",
+            "x": 580,
+            "y": 360,
+            "props": {
+              "text": "If is done. The box was {{wire:w6}}",
+              "note": "Runs after either path, from the done dot."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "yes"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n2",
+              "no"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n5",
+              "run"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "left"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n5",
+              "text"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "if",
+          "note": "Looks at the checkbox. Yes goes on along \"yes\", no along \"no\".",
+          "test": "agree",
+          "then": [
+            {
+              "do": "set",
+              "target": "says",
+              "value": "Yes path: thanks, going on.",
+              "note": "Runs only on the yes path.",
+              "node": "n3"
+            }
+          ],
+          "else": [
+            {
+              "do": "set",
+              "target": "says",
+              "value": "No path: please tick the box first.",
+              "note": "Runs only on the no path.",
+              "node": "n4"
+            }
+          ],
+          "node": "n2"
+        },
+        {
+          "do": "status",
+          "text": "If is done. The box was {{agree}}",
+          "note": "Runs after either path, from the done dot.",
+          "node": "n5"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "says",
+      "type": "label",
+      "text": "Tick the box or leave it empty, then press Continue.",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Shows which path the click took.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 13,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Shows the line written from the done dot, after either path.",
+      "w": 30
+    }
+  ]
+}

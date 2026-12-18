@@ -1,0 +1,113 @@
+{
+  "title": "02.03 · A dropdown's changed",
+  "description": "A dropdown whose \"changed\" is wired to a Status line that names the new choice.",
+  "note": "Chapter 2, Going inside: events. Press Run and pick another drink: each new choice writes a line in the status bar. Go inside the dropdown: \"changed\" runs a Status line, and the dropdown's choice is wired into its Text. A checkbox and a date picker give \"changed\" the same way.",
+  "group": "Factory 02 · Going inside: events",
+  "host": "https://example.com",
+  "path": "/banana/factory-02-03-dropdown-changed",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "A dropdown's changed: when the choice changes, do this.\nFor: reacting at once when someone picks another option.\nIn: a new choice: the event \"changed\", and the choice itself.\nOut: whatever is wired to it runs. Here: a Status line with the choice.\nWhen: a pick should act by itself. If a button follows, wire the button.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "drink",
+      "type": "dropdown",
+      "options": [
+        "Tea",
+        "Coffee",
+        "Water"
+      ],
+      "value": "Tea",
+      "remember": false,
+      "note": "Go inside: its \"changed\" is wired to one Status line.",
+      "w": 10,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "status",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "text": "You picked {{wire:w2}}.",
+              "note": "Writes \"You picked Tea.\" (or the drink that was picked) in the status bar."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "changed"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "@self",
+              "value"
+            ],
+            "to": [
+              "n1",
+              "text"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onChange": [
+        {
+          "do": "status",
+          "text": "You picked {{drink}}.",
+          "note": "Writes \"You picked Tea.\" (or the drink that was picked) in the status bar.",
+          "node": "n1"
+        }
+      ]
+    },
+    {
+      "h": 4,
+      "x": 0,
+      "y": 11,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet. Pick another drink.",
+      "note": "Shows a new line for each new choice.",
+      "w": 30
+    }
+  ]
+}

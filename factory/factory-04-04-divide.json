@@ -1,0 +1,214 @@
+{
+  "title": "04.04 · Divide",
+  "description": "An average: the points of a season divided by the number of games.",
+  "note": "Chapter 4, Math. Go inside the label on the right: the points go into a of Divide, the games into b. Round (from 04.03) keeps 2 decimals, so 47 over 6 shows as 7.83. The games are a dropdown that starts at 1, because dividing by 0 gives no useful number.",
+  "group": "Factory 04 · Math",
+  "host": "https://example.com",
+  "path": "/banana/factory-04-04-divide",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Divide: an average.\nFor: an average, a share, a \"per game\" or \"per person\" number.\nIn: the total into a, how many into b. The answer goes into Round.\nOut: a divided by b: the points for each game, to 2 decimals.\nWhen: a total is spread over a count, not when b can be 0. No event needed.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "type": "textbox",
+      "remember": false,
+      "w": 6,
+      "id": "points",
+      "value": "47",
+      "note": "All the points of the season. It goes into a of Divide."
+    },
+    {
+      "h": 1,
+      "x": 6,
+      "y": 9,
+      "id": "sign",
+      "type": "label",
+      "text": "÷",
+      "look": {
+        "size": 18,
+        "bold": true,
+        "align": "center"
+      },
+      "note": "Only a sign, so the row reads like a sum.",
+      "w": 2
+    },
+    {
+      "h": 1,
+      "x": 8,
+      "y": 9,
+      "type": "dropdown",
+      "remember": false,
+      "w": 6,
+      "id": "games",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10"
+      ],
+      "value": "6",
+      "note": "How many games. It goes into b of Divide. It starts at 1, so b is never 0."
+    },
+    {
+      "h": 1,
+      "x": 14,
+      "y": 9,
+      "id": "equals",
+      "type": "label",
+      "text": "=",
+      "look": {
+        "size": 18,
+        "bold": true,
+        "align": "center"
+      },
+      "note": "Only words between the numbers and the result.",
+      "w": 2
+    },
+    {
+      "h": 1,
+      "x": 16,
+      "y": 9,
+      "type": "label",
+      "text": "{{(points / games) | round(2)}}",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "w": 14,
+      "id": "average",
+      "note": "Go inside: Divide, then Round, write this text: the points for each game.",
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 80,
+            "props": {
+              "target": "points",
+              "note": "The points box: the total."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "games",
+              "note": "The games dropdown: how many."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "divide",
+            "x": 320,
+            "y": 140,
+            "props": {
+              "a": "{{wire:w1}}",
+              "b": "{{wire:w2}}",
+              "note": "a divided by b: the points divided by the games."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "round",
+            "x": 600,
+            "y": 140,
+            "props": {
+              "value": "{{wire:w3}}",
+              "digits": "2",
+              "note": "Keeps 2 decimals: 7.833333333333333 becomes 7.83."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n3",
+              "a"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "n3",
+              "b"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "value"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n4",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "text"
+            ]
+          }
+        ],
+        "pins": [],
+        "fed": [
+          "text"
+        ]
+      }
+    }
+  ]
+}

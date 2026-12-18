@@ -1,0 +1,149 @@
+{
+  "title": "05.01 · Compare gives yes or no",
+  "description": "Type a basket total, and Compare says if it is 50 or more.",
+  "note": "Chapter 5, Logic. Change the number and watch the answer flip between true and false. Go inside the answer label: the box goes into Compare, and Compare goes into the text of the label.",
+  "group": "Factory 05 · Logic",
+  "host": "https://example.com",
+  "path": "/banana/factory-05-01-compare-gives-yes-or-no",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Compare gives yes or no: is this number big enough?\nFor: asking one question about a value.\nIn: two values (a and b) and a check, like \"is at least\".\nOut: yes or no. On the page it reads true or false.\nWhen: something depends on a value. For a text from it, add Choose (05.02).",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "totalLabel",
+      "type": "label",
+      "text": "Basket total",
+      "note": "Says what the box is for.",
+      "w": 6
+    },
+    {
+      "h": 1,
+      "x": 6,
+      "y": 9,
+      "id": "total",
+      "type": "textbox",
+      "value": "42",
+      "placeholder": "a number",
+      "remember": false,
+      "note": "The number that Compare looks at. Try 42, then 50, then 80.",
+      "w": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "question",
+      "type": "label",
+      "text": "Is it 50 or more?",
+      "look": {
+        "color": "#64748b"
+      },
+      "note": "The question that Compare answers.",
+      "w": 8
+    },
+    {
+      "h": 1,
+      "x": 8,
+      "y": 11,
+      "id": "answer",
+      "type": "label",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Go inside: Compare is wired into this text, so it follows the box as you type.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 80,
+            "props": {
+              "target": "total",
+              "note": "The basket total typed in the box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "compare",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "a": "{{wire:w1}}",
+              "op": "gte",
+              "b": "50",
+              "note": "Is the total at least 50? Gives yes or no."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "a"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "text"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "b",
+            "name": "Free delivery from"
+          }
+        ],
+        "fed": [
+          "text"
+        ]
+      },
+      "text": "{{total >= 50}}"
+    }
+  ]
+}

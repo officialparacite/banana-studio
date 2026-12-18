@@ -1,0 +1,149 @@
+{
+  "title": "05.04 · Compare with \"contains\"",
+  "description": "Type a message, and the label says if it has the word \"urgent\" in it.",
+  "note": "Chapter 5, Logic. Compare can also look inside a text, and capitals do not matter: URGENT and urgent both count. Go inside the verdict label: the word to look for is pinned, so you can change it from the outside too.",
+  "group": "Factory 05 · Logic",
+  "host": "https://example.com",
+  "path": "/banana/factory-05-04-compare-contains",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Compare with \"contains\": does this text have that word?\nFor: checking if a text has a piece in it.\nIn: a text (a) and the piece to look for (b). Capitals do not matter.\nOut: yes or no. Here Choose turns it into \"Marked urgent\" or \"Not urgent\".\nWhen: you look for a fixed word. To pull a piece out, use Match (06.03).",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "message",
+      "type": "textbox",
+      "value": "Please fix the printer today, it is URGENT",
+      "placeholder": "a message",
+      "remember": false,
+      "note": "The text that Compare looks into. Take the word out and watch the verdict.",
+      "w": 22
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "verdict",
+      "type": "label",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Go inside: Compare (contains) goes into Choose, and Choose into this text.",
+      "w": 30,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 80,
+            "props": {
+              "target": "message",
+              "note": "The message typed in the box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "compare",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "a": "{{wire:w1}}",
+              "op": "contains",
+              "b": "urgent",
+              "note": "Does the message have \"urgent\" in it? Gives yes or no."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "choose",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "if": "{{wire:w2}}",
+              "then": "Marked urgent",
+              "else": "Not urgent",
+              "note": "Turns the yes or no into words a person can read."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "a"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "n3",
+              "if"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "text"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "b",
+            "name": "Word to look for"
+          }
+        ],
+        "fed": [
+          "text"
+        ]
+      },
+      "text": "{{(message | contains('urgent')) ? 'Marked urgent' : 'Not urgent'}}"
+    }
+  ]
+}

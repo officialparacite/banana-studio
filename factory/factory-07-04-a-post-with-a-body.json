@@ -1,0 +1,263 @@
+{
+  "title": "07.04 · A POST with a body",
+  "description": "Type a title and press Send: the call is a POST, and the title travels in its body.",
+  "note": "JSONPlaceholder takes the POST and answers as if it saved it, but stores nothing, so it is safe to press. Go inside the button: the Method is POST, and the Body has two named texts, title (wired from the text box) and body (typed). Ask to confirm comes first, because a POST may change data.",
+  "group": "Factory 07 · Calls",
+  "host": "https://example.com",
+  "path": "/banana/factory-07-04-a-post-with-a-body",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "A POST with a body: send something to a site.\nFor: adding or changing something on a site.\nIn: Method POST, the address, and a Body: title (the text box) and body.\nOut: status 201 and what was saved, with a new id (always 101 here).\nWhen: the site should keep what you send. To only read, use GET: 07.01.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "what",
+      "type": "textbox",
+      "value": "Buy bananas",
+      "placeholder": "A title",
+      "remember": false,
+      "note": "The title to send. It goes into the body of the call.",
+      "w": 14
+    },
+    {
+      "h": 1,
+      "x": 15,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Send",
+      "style": "primary",
+      "note": "Go inside: Ask to confirm, then the POST, then the answer into the label.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "what",
+              "note": "The title typed in the text box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "confirm",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "text": "Send \"{{wire:w4}}\" to the practice site?",
+              "note": "Asks before sending. Cancel ends here, and nothing is sent."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "request",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "method": "POST",
+              "url": "https://jsonplaceholder.typicode.com/posts",
+              "body": {
+                "title": "{{wire:w5}}",
+                "body": "Sent from a Banana Studio preset."
+              },
+              "as": "saved",
+              "note": "Sends the body as JSON. Its title is the wire from the text box."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "set",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "target": "answer",
+              "value": "Status {{wire:w8}}. Saved as number {{wire:w7}} with the title \"{{wire:w6}}\".",
+              "note": "Shows the status, and the id and title that came back."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "done"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "text"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n3",
+              "body"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n3",
+              "json.title"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n3",
+              "json.id"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          },
+          {
+            "id": "w8",
+            "from": [
+              "n3",
+              "status"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n3",
+            "field": "method",
+            "name": "Method"
+          },
+          {
+            "node": "n3",
+            "field": "body",
+            "name": "Body to send"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "confirm",
+          "text": "Send \"{{what}}\" to the practice site?",
+          "note": "Asks before sending. Cancel ends here, and nothing is sent.",
+          "node": "n2"
+        },
+        {
+          "do": "request",
+          "method": "POST",
+          "url": "https://jsonplaceholder.typicode.com/posts",
+          "body": {
+            "title": "{{what}}",
+            "body": "Sent from a Banana Studio preset."
+          },
+          "as": "saved",
+          "note": "Sends the body as JSON. Its title is the wire from the text box.",
+          "node": "n3"
+        },
+        {
+          "do": "set",
+          "target": "answer",
+          "value": "Status {{saved.status}}. Saved as number {{saved.json.id}} with the title \"{{saved.json.title}}\".",
+          "note": "Shows the status, and the id and title that came back.",
+          "node": "n4"
+        }
+      ]
+    },
+    {
+      "h": 2,
+      "x": 0,
+      "y": 11,
+      "id": "answer",
+      "type": "label",
+      "text": "Nothing sent yet.",
+      "note": "What the site answered: the status, the new id and the title it got.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 14,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call with its status number and time, and any error.",
+      "w": 30
+    }
+  ]
+}

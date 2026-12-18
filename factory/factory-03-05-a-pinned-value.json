@@ -1,0 +1,119 @@
+{
+  "title": "03.05 · A pinned value",
+  "description": "A value inside a button is pinned, so you can change it from outside without going in.",
+  "note": "Chapter 3, Values and wires. Select the button (don't go inside): the panel shows a field named \"What to say\". That is the Value of the component inside, pinned. Change it, press Run, then press the button.",
+  "group": "Factory 03 · Values and wires",
+  "host": "https://example.com",
+  "path": "/banana/factory-03-05-a-pinned-value",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "A pinned value: change it without going inside.\nFor: a value inside a part that you change often.\nIn: words typed into the pin \"What to say\", in the panel outside.\nOut: the button puts those words into the label.\nWhen: you tweak one field a lot. Leave the rest inside, out of the way.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "say",
+      "type": "button",
+      "text": "Say it",
+      "style": "primary",
+      "note": "Select it: the pin \"What to say\" shows outside. Go inside to see the pinned field.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "set",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "said",
+              "value": "Good morning!",
+              "note": "Puts its Value into the label. The Value is pinned as \"What to say\"."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n1",
+            "field": "value",
+            "name": "What to say"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "set",
+          "target": "said",
+          "value": "Good morning!",
+          "note": "Puts its Value into the label. The Value is pinned as \"What to say\".",
+          "node": "n1"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "said",
+      "type": "label",
+      "text": "Press Say it.",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Gets the pinned words when the button is pressed.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 13,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "w": 30,
+      "note": "Lists what ran and any error."
+    }
+  ]
+}

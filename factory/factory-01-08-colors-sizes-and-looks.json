@@ -1,0 +1,119 @@
+{
+  "title": "01.08 · Colors, sizes and the Look sections",
+  "description": "The page has a look of its own (accent, background, corners, font), and three parts add a look on top of it.",
+  "note": "Chapter 1, Parts and looks. In Design, click an empty spot and open the page's Look: the main button and the text box take their color, corners and font from it. Then click the first three parts and open each one's Look to see what it changes.",
+  "group": "Factory 01 · Parts and looks",
+  "host": "https://example.com",
+  "path": "/banana/factory-01-08-colors-sizes-and-looks",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Colors, sizes and the Look sections: how things look.\nFor: changing color, text size, corners, borders and shadow.\nIn: the Look of the page (for every part) or of one part (for itself).\nOut: the same parts, looking different. Values and clicks stay as they were.\nWhen: set the page's Look first. Style one part only to make it stand out.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 2,
+      "x": 0,
+      "y": 9,
+      "id": "big",
+      "type": "label",
+      "text": "Big, bold and centered",
+      "look": {
+        "size": 22,
+        "bold": true,
+        "align": "center",
+        "color": "#0f766e"
+      },
+      "note": "Its look: text size 22, bold, centered, in a color.",
+      "w": 30
+    },
+    {
+      "h": 2,
+      "x": 0,
+      "y": 12,
+      "id": "boxed",
+      "type": "label",
+      "text": "A background, a border, round corners and a soft shadow.",
+      "look": {
+        "background": "#ecfeff",
+        "border": "#06b6d4",
+        "borderWidth": 2,
+        "radius": 12,
+        "shadow": "soft",
+        "italic": true
+      },
+      "note": "Its look: background, border color and width, corner radius, shadow, italic.",
+      "w": 30
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 15,
+      "id": "own",
+      "type": "button",
+      "text": "Colors of its own",
+      "look": {
+        "background": "#7c3aed",
+        "color": "#ffffff",
+        "hover": "#5b21b6",
+        "radius": 20,
+        "bold": true
+      },
+      "note": "Its look: a background, a text color, another color while the pointer is over it, rounder corners.",
+      "w": 10
+    },
+    {
+      "h": 1,
+      "x": 11,
+      "y": 15,
+      "id": "main",
+      "type": "button",
+      "text": "The page's accent",
+      "style": "primary",
+      "note": "No look of its own: a main button takes the page's accent color, corners and font.",
+      "w": 9
+    },
+    {
+      "h": 1,
+      "x": 21,
+      "y": 15,
+      "id": "box",
+      "type": "textbox",
+      "placeholder": "Follows the page",
+      "remember": false,
+      "note": "No look of its own: its corners and font come from the page's look.",
+      "w": 9
+    }
+  ],
+  "look": {
+    "accent": "#0f766e",
+    "background": "#f8fafc",
+    "radius": 14,
+    "font": "rounded"
+  }
+}
