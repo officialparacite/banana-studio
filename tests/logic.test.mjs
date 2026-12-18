@@ -394,5 +394,40 @@ try { exportPage(tmp, 'broken'); } catch (e) { refusedExport = true; }
 yes('a broken page is not exported and keeps its version', refusedExport && !fs.existsSync(path.join(tmp, 'dist/broken.user.js')) && JSON.parse(fs.readFileSync(path.join(tmp, 'pages/broken.json'), 'utf8')).version === '1.2.3');
 fs.rmSync(tmp, { recursive: true, force: true });
 
+// The preview's app.update(page): a badge, a link, a progress bar and an image go on following
+// their {{ }} text after it, unless a step put a value there (that value stays).
+{
+  class Piece {
+    constructor(t) { this.tagName = String(t).toUpperCase(); this.kids = []; this.dataset = {}; this.attrs = {}; this.style = { setProperty() {} }; this.classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } }; this.textContent = ''; this.value = ''; this.options = []; this.hidden = false; }
+    append(...k) { this.kids.push(...k); } remove() {} addEventListener() {} removeEventListener() {}
+    get href() { return this.attrs.href || ''; } set href(v) { this.attrs.href = String(v); }
+    setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return this.attrs[k] ?? null; } removeAttribute(k) { delete this.attrs[k]; }
+    attachShadow() { this.shadowRoot = new Piece('s'); return this.shadowRoot; } querySelector() { return null; } querySelectorAll() { return []; }
+  }
+  const box = vm.createContext({ console, URL, encodeURIComponent, decodeURIComponent, setTimeout, clearTimeout, setInterval, clearInterval, document: { createElement: (t) => new Piece(t) }, window: { addEventListener() {}, removeEventListener() {} } });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'runtime/banana.js'), 'utf8') + '\n;globalThis.B = Banana;', box);
+  const followPage = { title: 'T', host: 'https://example.com', path: '/t', components: [
+    { id: 'who', type: 'textbox', remember: false, x: 0, y: 0, w: 4, h: 2 },
+    { id: 'b', type: 'badge', text: '{{who}}', x: 0, y: 3, w: 4, h: 2 },
+    { id: 'l', type: 'label', text: '{{who}}', x: 0, y: 6, w: 4, h: 2 },
+    { id: 'k', type: 'link', text: 'go', url: 'https://example.com/{{who}}', x: 0, y: 9, w: 4, h: 1 },
+    { id: 'p', type: 'progress', value: '{{n}}', x: 0, y: 11, w: 4, h: 1 },
+    { id: 'i', type: 'image', src: 'https://example.com/{{who}}.png', x: 0, y: 13, w: 4, h: 4 },
+    { id: 'n', type: 'textbox', remember: false, x: 5, y: 0, w: 4, h: 2 },
+    { id: 'held', type: 'badge', text: '{{who}}', x: 5, y: 3, w: 4, h: 2 },
+  ] };
+  const app = box.B.mount(new Piece('div'), followPage, { embedded: true });
+  const shows = () => [app.get('b'), app.get('l'), app.get('k'), app.get('p'), app.get('i'), app.get('held')];
+  app.set('who', 'one');
+  app.set('n', '40');
+  app.set('held', 'put by a step');
+  app.update(JSON.parse(JSON.stringify(followPage)));
+  app.set('who', 'two');
+  app.set('n', '70');
+  eq('after the preview updates the page, a badge, a link, a progress bar and an image follow their {{ }} text, and a value a step put stays',
+    shows(), ['two', 'two', 'https://example.com/two', 70, 'https://example.com/two.png', 'put by a step']);
+  app.destroy();
+}
+
 console.log(`--- ${count - fails}/${count} passed`);
 process.exit(fails ? 1 : 0);

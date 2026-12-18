@@ -1113,7 +1113,7 @@ const Banana = (() => {
       e.append(pill);
       let override;
       const show = () => { pill.textContent = override !== undefined ? toText(override) : app.fill(c.text || ''); pill.hidden = pill.textContent === ''; };
-      return { el: e, get: () => pill.textContent, set: (v) => { override = v; show(); }, refresh: show };
+      return { el: e, get: () => pill.textContent, set: (v) => { override = v; show(); }, refresh: show, held: () => (override !== undefined ? { value: override } : null) };
     },
 
     date(c, app) {
@@ -1154,7 +1154,7 @@ const Banana = (() => {
         });
       });
       show();
-      return { el: e, get: () => e.getAttribute('href') || '', set: (v) => { override = v; show(); }, refresh: show };
+      return { el: e, get: () => e.getAttribute('href') || '', set: (v) => { override = v; show(); }, refresh: show, held: () => (override !== undefined ? { value: override } : null) };
     },
 
     progress(c, app) {
@@ -1176,7 +1176,7 @@ const Banana = (() => {
         bar.style.width = `${p}%`;
         pct.textContent = `${Math.round(p)}%`;
       };
-      return { el: e, get: () => now, set: (v) => { override = v; show(); }, refresh: show };
+      return { el: e, get: () => now, set: (v) => { override = v; show(); }, refresh: show, held: () => (override !== undefined ? { value: override } : null) };
     },
 
     image(c, app) {
@@ -1211,7 +1211,7 @@ const Banana = (() => {
           }
         } catch (err) { fetched.delete(src); /* the picture stays empty; the next time it shows, it tries again */ }
       });
-      return { el: e, get: () => shown, set: (v) => { override = v; show(); }, refresh: show };
+      return { el: e, get: () => shown, set: (v) => { override = v; show(); }, refresh: show, held: () => (override !== undefined ? { value: override } : null) };
     },
 
     file(c, app) {
@@ -2079,7 +2079,11 @@ const Banana = (() => {
         const keep = new Map();
         for (const c of Array.isArray(ctx.page.components) ? ctx.page.components : []) {
           const p = c && ctx.parts.get(c.id);
-          if (p && p.get) keep.set(c.id, { type: c.type, value: p.get() });
+          if (!p || !p.get) continue;
+          // A part that shows its own {{ }} text (a badge, a link...) keeps only a value a step put
+          // there; otherwise it goes on following its text.
+          if (p.held) { const h = p.held(); if (h) keep.set(c.id, { type: c.type, value: h.value }); continue; }
+          keep.set(c.id, { type: c.type, value: p.get() });
         }
         ctx.page = next;
         render(keep);
