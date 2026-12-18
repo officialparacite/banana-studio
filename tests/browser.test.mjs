@@ -1386,6 +1386,111 @@ try {
     yes('the builder page had no errors in these checks', b.errors.length === 0, b.errors.slice(0, 3).join(' | '));
   }
 
+  // ======== A7: insides seen from outside: wired texts, Pinned, old step lists ========
+  {
+    const Inside = createRequire(import.meta.url)(path.join(tmp, 'builder/inside/model.js'));
+    let g = Inside.empty();
+    const add = (kind, props, x, y) => { g = Inside.addNode(g, kind, { props, x, y }); return g.nodes[g.nodes.length - 1].id; };
+    const who = add('ref', { target: 'who' }, 40, 200);
+    const call = add('request', { url: '/practice/api/people/' }, 320, 80);
+    const put = add('set', { target: 'out' }, 580, 80);
+    g = Inside.connect(g, ['@self', 'clicked'], [call, 'run']);
+    g = Inside.connect(g, [who, 'value'], [call, 'url'], { at: '/practice/api/people/'.length });
+    g = Inside.connect(g, [call, 'done'], [put, 'run']);
+    g = Inside.connect(g, [call, 'json.name'], [put, 'value']);
+    g = Inside.pin(g, call, 'url', 'Address');
+    g = Inside.pin(g, put, 'target', 'Into');
+    let shows = Inside.empty();
+    shows = Inside.addNode(shows, 'ref', { props: { target: 'who' } });
+    shows = Inside.connect(shows, [shows.nodes[0].id, 'value'], ['@self', 'text']);
+    let opens = Inside.addNode(Inside.empty(), 'status', { props: { text: 'Ready' } });
+    opens = Inside.connect(opens, ['@self', 'opened'], [opens.nodes[0].id, 'run']);
+    opens = Inside.pin(opens, opens.nodes[0].id, 'text', 'Words');
+    const oldSteps = [{ do: 'open', url: '/practice' }, { do: 'status', text: 'opened it' }];
+    const insidePage = Inside.compile({ title: 'Inside test', host: BUILDER, path: '/banana/inside-test', theme: 'light', grid: 24, version: '0.0.0', inside: opens, components: [
+      { id: 'who', type: 'textbox', value: 'mchen', remember: false, x: 0, y: 0, w: 8, h: 1 },
+      { id: 'go', type: 'button', text: 'Go', x: 9, y: 0, w: 4, h: 1, inside: g },
+      { id: 'out', type: 'label', text: 'none', x: 0, y: 2, w: 8, h: 1 },
+      { id: 'note', type: 'label', text: 'Label', x: 9, y: 2, w: 8, h: 1, inside: shows },
+      { id: 'old', type: 'button', text: 'Old', x: 0, y: 4, w: 4, h: 1, onClick: oldSteps },
+      { id: 'st', type: 'status', x: 0, y: 6, w: 20, h: 3 },
+    ] }).page;
+    const ipFile = path.join(tmp, 'pages/inside-test.json');
+    fs.writeFileSync(ipFile, JSON.stringify(insidePage, null, 2) + '\n');
+    const ip = () => JSON.parse(fs.readFileSync(ipFile, 'utf8'));
+    const ipComp = (id) => ip().components.find((c) => c.id === id);
+    await evaluate(sid, STAND_IN);
+    await until(sid, `!!document.querySelector('#pageList li[data-name="inside-test"]')`);
+    await evaluate(sid, `(openPage('inside-test'), true)`);
+    await until(sid, `state.name === 'inside-test' && !!${S} && ${S}.querySelectorAll('.bn-c').length === 6 && ${byId('sbMode')}.textContent === 'DESIGN'`);
+    const choose = async (id) => { await evaluate(sid, `(select(${JSON.stringify(id)}), true)`); await until(sid, `document.querySelector('#props h2')?.firstChild?.textContent === ${JSON.stringify(id)}`); };
+
+    // A text a wire inside writes: read-only here, with the violet chip and the way in.
+    await choose('note');
+    const textRow = `[...document.querySelectorAll('#props > .f')].find((r) => r.querySelector('label')?.textContent === 'Text')`;
+    yes('a text wired from inside shows read-only, with a "from inside" chip and Go inside', await until(sid, `!!${textRow} && ${textRow}.querySelector('.fed .from-inside')?.textContent === 'from inside'
+      && ${textRow}.querySelector('.fed-value').textContent === '{{who}}' && !${textRow}.querySelector('input, textarea') && ${textRow}.querySelector('.link-go')?.textContent === 'Go inside ›'`),
+      await evaluate(sid, `${textRow} ? ${textRow}.innerHTML.slice(0, 300) : 'no Text row'`));
+    await evaluate(sid, 'InsideView.calls = [], true');
+    await click(sid, await pos(sid, `${textRow}.querySelector('.link-go')`));
+    yes('...and its Go inside goes inside the part', await doorIs('open:note'), await doorCalls());
+    await evaluate(sid, 'InsideView.close(), InsideView.calls = [], true');
+
+    // Pinned: a pinned field is changed here; a wire in it is a pill.
+    await choose('go');
+    const pinOf = (name) => `[...document.querySelectorAll('#props .pinned .pin')].find((r) => r.querySelector('.pin-name')?.textContent === ${JSON.stringify(name)})`;
+    yes('Pinned lists the pins, each with its component\'s name and a white pin', await until(sid, `[...document.querySelectorAll('#props .pinned .pin .pin-name')].map((n) => n.textContent).join() === 'Address,Into'
+      && ${pinOf('Address')}.querySelector('.pin-tag').textContent === 'Call an API' && getComputedStyle(${pinOf('Address')}.querySelector('.pin-icon path')).fill === 'rgb(230, 233, 238)'`),
+      await evaluate(sid, `document.querySelector('#props .pinned')?.textContent`));
+    const pillOf = `${pinOf('Address')}.querySelector('.pill')`;
+    yes('...a wire in a pinned field is a pill in its wire\'s color, not text to type over', await until(sid, `${pillOf}?.textContent === 'who' && getComputedStyle(${pillOf}).backgroundColor === 'rgb(108, 182, 255)'
+      && [...${pinOf('Address')}.querySelectorAll('.pinbox > *')].map((e) => e.tagName === 'INPUT' ? 'input:' + e.value : e.className).join('|') === 'input:/practice/api/people/|pill|input:'`),
+      await evaluate(sid, `${pinOf('Address')}?.innerHTML.slice(0, 300)`));
+    const typedIn = `${pinOf('Address')}.querySelector('input')`;
+    await click(sid, await pos(sid, typedIn));
+    await evaluate(sid, `${typedIn}.select(), true`);
+    await typeText(sid, '/practice/api/people/?who=');
+    yes('typing in a pinned field changes it inside, and the page on disk compiles the new value into its steps',
+      await untilNode(() => ipComp('go').inside.nodes.find((n) => n.kind === 'request').props.url === '/practice/api/people/?who={{wire:w2}}' && ipComp('go').onClick[0].url === '/practice/api/people/?who={{who}}'),
+      JSON.stringify(ipComp('go').onClick[0]));
+    yes('...and the box keeps the cursor while typing', await evaluate(sid, `document.activeElement === ${typedIn}`));
+    await click(sid, await pos(sid, `${pinOf('Into')}.querySelector('.pin-off')`));
+    yes('the × unpins it: gone from Pinned, and from the file, while the component stays inside', (await untilNode(() => ipComp('go').inside.pins.length === 1 && ipComp('go').inside.nodes.length === 3))
+      && (await until(sid, `!${pinOf('Into')} && !!${pinOf('Address')}`)), JSON.stringify(ipComp('go').inside.pins));
+
+    // The page's own pins, under the page's settings.
+    await press(sid, 'Escape');
+    await until(sid, `document.querySelector('#props h2')?.textContent === 'Page'`);
+    const pageWords = `${pinOf('Words')}?.querySelector('input')`;
+    yes('the page shows its own pins', await until(sid, `${pageWords}?.value === 'Ready'`), await evaluate(sid, `document.querySelector('#props .pinned')?.textContent`));
+    await click(sid, await pos(sid, pageWords));
+    await evaluate(sid, `${pageWords}.select(), true`);
+    await typeText(sid, 'All set');
+    yes('...and changing one compiles into the page\'s own steps', await untilNode(() => ip().onLoad && ip().onLoad[0].text === 'All set' && ip().inside.nodes[0].props.text === 'All set'), JSON.stringify(ip().onLoad));
+
+    // An old part: steps and no inside yet. It shows what it would bring in, and its file stays as it is.
+    const oldText = JSON.stringify(ipComp('old'));
+    await choose('old');
+    yes('a part with old steps and no inside shows the count its steps would bring in', await until(sid, `document.querySelector('#props .go-inside .inside-count')?.textContent === '2' && !document.querySelector('#props .go-inside .inside-count').hidden
+      && document.querySelector('#overlay .ov-box[data-id="old"] .ov-inside')?.textContent === '2'`), await evaluate(sid, `document.querySelector('#props .go-inside')?.textContent`));
+    yes('...and no step editor for them', await evaluate(sid, `!document.querySelector('#props .step, #props select.add, #props .event') && !document.getElementById('props').textContent.includes('When clicked')`));
+    await press(sid, 'Enter');
+    await doorIs('open:old');
+    await evaluate(sid, 'InsideView.close(), true');
+    await sleep(900);
+    yes('...going inside and out leaves its file alone', JSON.stringify(ipComp('old')) === oldText && JSON.stringify(ipComp('old').onClick) === JSON.stringify(oldSteps), JSON.stringify(ipComp('old')));
+
+    // A file change while inside draws the inside again; switching pages closes it.
+    await evaluate(sid, 'InsideView.open("go"), InsideView.calls = [], true');
+    const changed = ip();
+    changed.components.find((c) => c.id === 'out').text = 'changed on disk';
+    fs.writeFileSync(ipFile, JSON.stringify(changed, null, 2) + '\n');
+    yes('a change on disk while inside draws the inside again', await until(sid, `InsideView.calls.join(' ') === 'refresh:go'`), await doorCalls());
+    await evaluate(sid, `(openPage('fix-test'), true)`);
+    yes('switching to another page closes the inside', (await until(sid, `state.name === 'fix-test'`)) && (await doorIs('refresh:go close:go')) && !(await evaluate(sid, 'InsideView.isOpen()')), await doorCalls());
+    await evaluate(sid, 'delete window.InsideView, true');
+  }
+
   // ======== B: the exported userscript on the stand-in site ========
   const exportShim = `(() => {
     window.GM_getValue = (k) => { const v = localStorage.getItem('gm:' + k); return v === null ? undefined : JSON.parse(v); };
