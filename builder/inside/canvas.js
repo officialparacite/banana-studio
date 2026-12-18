@@ -819,7 +819,7 @@
     let x = (r.width * 0.45 - v.x) / v.z;
     const y = (r.height * 0.3 - v.y) / v.z;
     // Never on top of a component that is there: to the right of it, by its real size on screen.
-    const W = 280, H = 120, GAP = 40;
+    const W = 280, H = 120, GAP = 90; // room for the "done" and "run" words between two
     const taken = graph().nodes.map((n) => { const e = S.nodeEls && S.nodeEls.get(n.id); return { x: n.x, y: n.y, w: e ? e.offsetWidth : W, h: e ? e.offsetHeight : H }; });
     for (let tries = 0; tries < 60; tries++) {
       const hit = taken.find((b) => x < b.x + b.w + GAP && x + W + GAP > b.x && y < b.y + b.h + GAP && y + H + GAP > b.y);

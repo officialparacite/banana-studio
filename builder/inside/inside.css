@@ -2,6 +2,13 @@
    Colors and sizes follow the agreed pictures: dark but not black, nothing darker than #16181c. */
 body.inside-open main > :not(#inside) { display: none !important; }
 body.inside-open main { display: block; position: relative; }
+/* While inside, the builder's top bar and status bar are dark like the canvas, and the outside's own switches hide. */
+body.inside-open > .toolbar, body.inside-open > .statusbar {
+  --bg: #23272e; --panel: #1d2026; --soft: #262a31; --hover: #2c313a; --border: #343a44; --border-strong: #454c58;
+  --text: #e6e9ee; --muted: #a3acb9; --faint: #77808d; --accent-soft: #263247; --shadow: none;
+  color: var(--text); background: var(--panel); border-color: var(--border); color-scheme: dark;
+}
+body.inside-open > .toolbar label.check { display: none; }
 
 #inside.in-root {
   --stage: #23272e; --panel: #1d2026; --soft: #262a31; --hover: #2c313a; --line: #343a44; --line-s: #454c58;
