@@ -882,6 +882,7 @@
     const v = S.el.view;
     v.addEventListener('pointerdown', canvasDown);
     v.addEventListener('wheel', wheel, { passive: false });
+    v.addEventListener('scroll', () => { if (v.scrollLeft || v.scrollTop) { v.scrollLeft = 0; v.scrollTop = 0; } });
     v.addEventListener('pointermove', hoverMove);
     v.addEventListener('pointerleave', () => { S.el.pill.hidden = true; });
     S.el.nodes.addEventListener('click', nodeClick);
@@ -1292,7 +1293,8 @@
     const c = S.el.corner;
     c.textContent = '';
     const b = (text, title, fn) => { const x = h('button', '', text); x.type = 'button'; x.title = title; x.addEventListener('click', fn); return x; };
-    S.zoomLabel = h('span', 'pct', '100%');
+    S.zoomLabel = b('100%', 'Back to 100%', () => zoomTo(1));
+    S.zoomLabel.classList.add('pct');
     c.append(b('−', 'Zoom out', () => zoomTo(S.view.z / 1.2)), S.zoomLabel, b('+', 'Zoom in', () => zoomTo(S.view.z * 1.2)), b('Fit', 'Show every component', fit));
   }
 
@@ -1362,6 +1364,7 @@
       if (done) return;
       done = true;
       const v = i.value.trim();
+      i.remove(); // first, so that the redraw below draws this node again
       if (keep && v && v !== name.textContent) edit((g) => Inside.renamePin(g, nodeId, field, v));
       else draw();
     };
@@ -1381,6 +1384,7 @@
       if (done) return;
       done = true;
       const v = i.value.trim();
+      i.remove(); // first, so that the redraw below draws this node again
       if (keep) edit((g) => Inside.setField(g, nodeId, 'note', v || undefined));
       else draw();
     };
@@ -1398,7 +1402,8 @@
     const mod = ev.metaKey || ev.ctrlKey;
     const menuOpen = S.el.root.querySelector('.in-quick');
     if (typing()) {
-      if (ev.key === 'Escape' && !menuOpen && S.el.root.contains(document.activeElement)) { ev.stopImmediatePropagation(); document.activeElement.blur(); }
+      // Esc leaves the text box (the palette's search clears itself first).
+      if (ev.key === 'Escape' && !menuOpen && S.el.root.contains(document.activeElement) && document.activeElement !== S.el.search) { ev.stopImmediatePropagation(); document.activeElement.blur(); }
       return;
     }
     if (mod && ev.key.toLowerCase() === 'z') { setTimeout(() => { if (S) draw(); }, 0); return; } // the builder undoes
