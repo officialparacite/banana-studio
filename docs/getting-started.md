@@ -304,7 +304,7 @@ Run the install command again after you update Banana Studio.
 | The **Bridge** button stays red | Is Tampermonkey installed and turned on? Click the red button, install the bridge, then reload the builder. If Tampermonkey warns that it can't run scripts, turn on **Allow User Scripts** in its details on the extensions page. |
 | A call fails | Click the call inside and read **Details**: the badge shows the status, and the red text says why. Check the address with **Test this call**. A call to another site needs the bridge. |
 | A call is sent to a sign-in page | The site wants you signed in. Sign in to that site in the same browser, then try again. |
-| The server doesn't start because the port is taken | Another program uses 7788, or Banana Studio is already running. Start it on another port: `BANANA_PORT=7790 npm start`. |
+| The server says `Port 7788 is in use` | Banana Studio is already running, or another program uses that port. Open `http://127.0.0.1:7788` to see which. To start on another port: `BANANA_PORT=7790 npm start`. |
 | A page shows problems | The line at the bottom says how many. Click it: the list is under the **JSON** tab. Inside a part, **Details** lists them under **Problems**. |
 | "Nothing runs" a component | No event reaches it. Wire an event into its **run** dot, like the button's **clicked** or another component's **done**. |
 | The tests can't find a browser | Tell them where it is: `CHROME=/usr/bin/chromium npm test`. |
