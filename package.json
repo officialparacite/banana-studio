@@ -5,7 +5,7 @@
   "description": "Build pages from ready-made components and export them as Tampermonkey userscripts.",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/logic.test.mjs && node tests/inside.test.mjs && node tests/server.test.mjs && node tests/browser.test.mjs",
+    "test": "node tests/logic.test.mjs && node tests/inside.test.mjs && node tests/factory.test.mjs && node tests/server.test.mjs && node tests/browser.test.mjs",
     "check": "node tools/check-page.js",
     "install-skill": "node tools/install-skill.js"
   },

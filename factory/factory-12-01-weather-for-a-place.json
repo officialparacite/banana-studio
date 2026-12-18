@@ -1,0 +1,612 @@
+{
+  "title": "12.01 · Weather for a place",
+  "description": "Type a town and press the button: one call finds the place, a second asks for the weather there now, and a card shows it.",
+  "note": "Chapter 12, Small complete tools. Open-Meteo (open-meteo.com) is a free weather service, no key, no sign-in. Inside the button: a call finds the place, an If checks that something was found, and a second call uses the latitude and longitude of the place. Inside the text box, Enter presses the button.",
+  "group": "Factory 12 · Small complete tools",
+  "host": "https://example.com",
+  "path": "/banana/factory-12-01-weather-for-a-place",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Weather for a place: two calls in a row, with an If between them.\nFor: a tool where the first answer is needed to ask the second question.\nIn: a typed place name.\nOut: the place, and its temperature, wind and humidity now.\nWhen: one address finds a thing and another tells you about it.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "place",
+      "type": "textbox",
+      "value": "Lisbon",
+      "placeholder": "A town or city",
+      "remember": false,
+      "note": "The place to look for. Enter does the same as the button: go inside to see how.",
+      "w": 12,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "click",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "go",
+              "note": "Enter in the text box does what the button does."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "enter"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onEnter": [
+        {
+          "do": "click",
+          "target": "go",
+          "note": "Enter in the text box does what the button does.",
+          "node": "n1"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 13,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Get the weather",
+      "style": "primary",
+      "note": "Go inside: find the place, check that there is one, ask for its weather, fill the card.",
+      "w": 8,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 260,
+            "props": {
+              "target": "place",
+              "note": "The place typed in the text box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://geocoding-api.open-meteo.com/v1/search?count=1&name={{wire:w11}}",
+              "note": "Looks for the typed place. The answer has a list, \"results\", with the best match first."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "if",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "left": "{{wire:w12}}",
+              "op": "notempty",
+              "note": "Was a place found? Yes goes on to the weather. No says so in the card."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "request",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://api.open-meteo.com/v1/forecast?current=temperature_2m,wind_speed_10m,relative_humidity_2m&latitude={{wire:w14}}&longitude={{wire:w13}}",
+              "note": "Asks for the weather now at the latitude and longitude of the place."
+            }
+          },
+          {
+            "id": "n5",
+            "kind": "set",
+            "x": 1100,
+            "y": 80,
+            "props": {
+              "target": "spot",
+              "value": "{{wire:w16}}, {{wire:w15}}",
+              "note": "The name and the country of the place, into the first label."
+            }
+          },
+          {
+            "id": "n6",
+            "kind": "set",
+            "x": 1360,
+            "y": 80,
+            "props": {
+              "target": "temp",
+              "value": "{{wire:w18}} {{wire:w17}}",
+              "note": "The temperature and its unit, into the big label."
+            }
+          },
+          {
+            "id": "n7",
+            "kind": "set",
+            "x": 1620,
+            "y": 80,
+            "props": {
+              "target": "wind",
+              "value": "Wind: {{wire:w20}} km/h. Humidity: {{wire:w19}} %.",
+              "note": "Wind speed and humidity, into the last label."
+            }
+          },
+          {
+            "id": "n8",
+            "kind": "status",
+            "x": 1880,
+            "y": 80,
+            "props": {
+              "text": "Got the weather for {{wire:w21}}.",
+              "note": "Says the work is done, in the status bar."
+            }
+          },
+          {
+            "id": "n9",
+            "kind": "set",
+            "x": 840,
+            "y": 260,
+            "props": {
+              "target": "spot",
+              "value": "No place called \"{{wire:w22}}\". Try another name.",
+              "note": "Nothing was found: says so where the place would be."
+            }
+          },
+          {
+            "id": "n10",
+            "kind": "set",
+            "x": 1100,
+            "y": 260,
+            "props": {
+              "target": "temp",
+              "value": "",
+              "note": "Empties the temperature, so no old one stays."
+            }
+          },
+          {
+            "id": "n11",
+            "kind": "set",
+            "x": 1360,
+            "y": 260,
+            "props": {
+              "target": "wind",
+              "value": "",
+              "note": "Empties the wind line too."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "yes"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n4",
+              "done"
+            ],
+            "to": [
+              "n5",
+              "run"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n5",
+              "done"
+            ],
+            "to": [
+              "n6",
+              "run"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n6",
+              "done"
+            ],
+            "to": [
+              "n7",
+              "run"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n7",
+              "done"
+            ],
+            "to": [
+              "n8",
+              "run"
+            ]
+          },
+          {
+            "id": "w8",
+            "from": [
+              "n3",
+              "no"
+            ],
+            "to": [
+              "n9",
+              "run"
+            ]
+          },
+          {
+            "id": "w9",
+            "from": [
+              "n9",
+              "done"
+            ],
+            "to": [
+              "n10",
+              "run"
+            ]
+          },
+          {
+            "id": "w10",
+            "from": [
+              "n10",
+              "done"
+            ],
+            "to": [
+              "n11",
+              "run"
+            ]
+          },
+          {
+            "id": "w11",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "url"
+            ]
+          },
+          {
+            "id": "w12",
+            "from": [
+              "n2",
+              "json.results[0].name"
+            ],
+            "to": [
+              "n3",
+              "left"
+            ]
+          },
+          {
+            "id": "w13",
+            "from": [
+              "n2",
+              "json.results[0].longitude"
+            ],
+            "to": [
+              "n4",
+              "url"
+            ]
+          },
+          {
+            "id": "w14",
+            "from": [
+              "n2",
+              "json.results[0].latitude"
+            ],
+            "to": [
+              "n4",
+              "url"
+            ]
+          },
+          {
+            "id": "w15",
+            "from": [
+              "n2",
+              "json.results[0].country"
+            ],
+            "to": [
+              "n5",
+              "value"
+            ]
+          },
+          {
+            "id": "w16",
+            "from": [
+              "n2",
+              "json.results[0].name"
+            ],
+            "to": [
+              "n5",
+              "value"
+            ]
+          },
+          {
+            "id": "w17",
+            "from": [
+              "n4",
+              "json.current_units.temperature_2m"
+            ],
+            "to": [
+              "n6",
+              "value"
+            ]
+          },
+          {
+            "id": "w18",
+            "from": [
+              "n4",
+              "json.current.temperature_2m"
+            ],
+            "to": [
+              "n6",
+              "value"
+            ]
+          },
+          {
+            "id": "w19",
+            "from": [
+              "n4",
+              "json.current.relative_humidity_2m"
+            ],
+            "to": [
+              "n7",
+              "value"
+            ]
+          },
+          {
+            "id": "w20",
+            "from": [
+              "n4",
+              "json.current.wind_speed_10m"
+            ],
+            "to": [
+              "n7",
+              "value"
+            ]
+          },
+          {
+            "id": "w21",
+            "from": [
+              "n2",
+              "json.results[0].name"
+            ],
+            "to": [
+              "n8",
+              "text"
+            ]
+          },
+          {
+            "id": "w22",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n9",
+              "value"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "url",
+            "name": "Place search address"
+          },
+          {
+            "node": "n4",
+            "field": "url",
+            "name": "Weather address"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://geocoding-api.open-meteo.com/v1/search?count=1&name={{place}}",
+          "note": "Looks for the typed place. The answer has a list, \"results\", with the best match first.",
+          "as": "go_n2",
+          "node": "n2"
+        },
+        {
+          "do": "if",
+          "left": "{{go_n2.json.results[0].name}}",
+          "op": "notempty",
+          "note": "Was a place found? Yes goes on to the weather. No says so in the card.",
+          "then": [
+            {
+              "do": "request",
+              "method": "GET",
+              "url": "https://api.open-meteo.com/v1/forecast?current=temperature_2m,wind_speed_10m,relative_humidity_2m&latitude={{go_n2.json.results[0].latitude}}&longitude={{go_n2.json.results[0].longitude}}",
+              "note": "Asks for the weather now at the latitude and longitude of the place.",
+              "as": "go_n4",
+              "node": "n4"
+            },
+            {
+              "do": "set",
+              "target": "spot",
+              "value": "{{go_n2.json.results[0].name}}, {{go_n2.json.results[0].country}}",
+              "note": "The name and the country of the place, into the first label.",
+              "node": "n5"
+            },
+            {
+              "do": "set",
+              "target": "temp",
+              "value": "{{go_n4.json.current.temperature_2m}} {{go_n4.json.current_units.temperature_2m}}",
+              "note": "The temperature and its unit, into the big label.",
+              "node": "n6"
+            },
+            {
+              "do": "set",
+              "target": "wind",
+              "value": "Wind: {{go_n4.json.current.wind_speed_10m}} km/h. Humidity: {{go_n4.json.current.relative_humidity_2m}} %.",
+              "note": "Wind speed and humidity, into the last label.",
+              "node": "n7"
+            },
+            {
+              "do": "status",
+              "text": "Got the weather for {{go_n2.json.results[0].name}}.",
+              "note": "Says the work is done, in the status bar.",
+              "node": "n8"
+            }
+          ],
+          "else": [
+            {
+              "do": "set",
+              "target": "spot",
+              "value": "No place called \"{{place}}\". Try another name.",
+              "note": "Nothing was found: says so where the place would be.",
+              "node": "n9"
+            },
+            {
+              "do": "set",
+              "target": "temp",
+              "value": "",
+              "note": "Empties the temperature, so no old one stays.",
+              "node": "n10"
+            },
+            {
+              "do": "set",
+              "target": "wind",
+              "value": "",
+              "note": "Empties the wind line too.",
+              "node": "n11"
+            }
+          ],
+          "node": "n3"
+        }
+      ]
+    },
+    {
+      "h": 7,
+      "x": 0,
+      "y": 11,
+      "id": "box",
+      "type": "panel",
+      "title": "Weather now",
+      "note": "The weather card. Its three labels are filled from inside the button.",
+      "w": 30
+    },
+    {
+      "h": 1,
+      "x": 1,
+      "y": 13,
+      "id": "spot",
+      "type": "label",
+      "text": "No place yet.",
+      "look": {
+        "bold": true
+      },
+      "note": "The place that was found, with its country.",
+      "w": 28
+    },
+    {
+      "h": 2,
+      "x": 1,
+      "y": 14,
+      "id": "temp",
+      "type": "label",
+      "text": "",
+      "look": {
+        "size": 28,
+        "bold": true
+      },
+      "note": "The temperature there now, with its unit.",
+      "w": 28
+    },
+    {
+      "h": 1,
+      "x": 1,
+      "y": 16,
+      "id": "wind",
+      "type": "label",
+      "text": "",
+      "note": "Wind and humidity there now.",
+      "w": 28
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 19,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call and any error.",
+      "w": 30
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "title": "09.02 · Copy",
+  "description": "Press Copy: the text in the box goes to the clipboard, ready to paste anywhere.",
+  "note": "Chapter 9, Doing things. Go inside the button. Its \"clicked\" dot runs Copy, and Copy takes its Value from the text box through a wire. The status bar then says how many characters were copied. Paste into the second box to check.",
+  "group": "Factory 09 · Doing things",
+  "host": "https://example.com",
+  "path": "/banana/factory-09-02-copy",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 9
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Copy: put a value on the clipboard.\nFor: handing a value to another program by paste.\nIn: a value. Here: the text box's value, by a wire.\nOut: nothing to wire on. The clipboard holds the text.\nWhen: the person will paste it elsewhere, not when another part of this page needs it (wire it there).",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 6
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 10,
+      "id": "text",
+      "type": "textbox",
+      "value": "mira@example.com",
+      "placeholder": "A text to copy",
+      "remember": false,
+      "note": "What gets copied. Change it and press Copy again.",
+      "w": 16
+    },
+    {
+      "h": 1,
+      "x": 17,
+      "y": 10,
+      "id": "copy",
+      "type": "button",
+      "text": "Copy",
+      "style": "primary",
+      "note": "Go inside: \"clicked\" runs Copy, with the box's value wired in.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 240,
+            "props": {
+              "target": "text",
+              "note": "The text box \"text\". Its value dot gives what to copy."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "copy",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "value": "{{wire:w2}}",
+              "note": "Copies the wired value to the clipboard."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "copy",
+          "value": "{{text}}",
+          "note": "Copies the wired value to the clipboard.",
+          "node": "n2"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 12,
+      "id": "try",
+      "type": "textbox",
+      "placeholder": "Paste here to check",
+      "remember": false,
+      "note": "A place to paste, to see what was copied. Nothing is wired to it.",
+      "w": 16
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 14,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "w": 30,
+      "note": "Says how many characters were copied, after each press."
+    }
+  ]
+}

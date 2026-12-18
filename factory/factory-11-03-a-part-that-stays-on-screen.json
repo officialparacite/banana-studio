@@ -1,0 +1,162 @@
+{
+  "title": "11.03 · A part that stays on screen",
+  "description": "On a Wikipedia article, two buttons stay in the bottom left corner while you scroll: one hides the footnote marks, one shows them again.",
+  "note": "Chapter 11, Parts on an existing site. Select a button and look at \"On the site\": On screen, 20 pixels from the left, and 20 or 64 from the bottom. Scroll the article: the buttons stay. Inside each is one component: Hide, or Show again, with the selector sup.reference (every footnote mark). In the builder, press \"Design on the site\" to see where the part sits. To try it for real: Export, install, and open any article of English Wikipedia.",
+  "group": "Factory 11 · Parts on an existing site",
+  "kind": "site",
+  "host": "https://en.wikipedia.org",
+  "match": [
+    "https://en.wikipedia.org/wiki/*"
+  ],
+  "designUrl": "https://en.wikipedia.org/wiki/Banana",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 18,
+      "h": 16,
+      "place": {
+        "mode": "fixed",
+        "right": 20,
+        "bottom": 20
+      }
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "On screen: a part that stays put while the page scrolls.\nFor: a tool you want at hand anywhere on a long page.\nIn: a corner and two distances in pixels.\nOut: the buttons, in the same spot of the window all the time.\nWhen: the part is about the whole page. It can't break the site's layout.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 16,
+      "h": 9
+    },
+    {
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call, each status line and any error.",
+      "x": 1,
+      "y": 12,
+      "w": 16,
+      "h": 3
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 17,
+      "id": "hideMarks",
+      "type": "button",
+      "text": "Hide footnote marks",
+      "style": "primary",
+      "note": "Stays in the bottom left corner. Go inside: Hide, for every footnote mark.",
+      "w": 10,
+      "place": {
+        "mode": "fixed",
+        "left": 20,
+        "bottom": 64
+      },
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "hide",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "selector": "sup.reference",
+              "note": "Hides every footnote mark of the article, like [1] and [2]."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "hide",
+          "selector": "sup.reference",
+          "note": "Hides every footnote mark of the article, like [1] and [2].",
+          "node": "n1"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 19,
+      "id": "showMarks",
+      "type": "button",
+      "text": "Show them again",
+      "note": "Stays just under the first button. Go inside: Show again, for the same marks.",
+      "w": 10,
+      "place": {
+        "mode": "fixed",
+        "left": 20,
+        "bottom": 20
+      },
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "show",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "selector": "sup.reference",
+              "note": "Brings the footnote marks back as they were."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "show",
+          "selector": "sup.reference",
+          "note": "Brings the footnote marks back as they were.",
+          "node": "n1"
+        }
+      ]
+    }
+  ]
+}

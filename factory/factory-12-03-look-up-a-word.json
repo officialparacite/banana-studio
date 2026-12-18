@@ -1,0 +1,508 @@
+{
+  "title": "12.03 · Look up a word",
+  "description": "Type a word and press Look up: a short summary of it shows up with a picture and a link to the whole article.",
+  "note": "Chapter 12, Small complete tools. Wikipedia's summary address (en.wikipedia.org/api/rest_v1/page/summary/) is public, no key, no sign-in. Inside the button, the call keeps going if it fails and a Choose gives the title or a \"nothing found\" line, so a word with no article empties the card. Try a thing, like Banana or Golden Gate Bridge.",
+  "group": "Factory 12 · Small complete tools",
+  "host": "https://example.com",
+  "path": "/banana/factory-12-03-look-up-a-word",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Look up a word: a summary, a picture and a link.\nFor: a quick look at what a word means, without leaving the page.\nIn: a typed word: the title of an article.\nOut: its title, a one-line description, a summary, a picture, a link.\nWhen: one call gives several fields and each belongs in its own part.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "word",
+      "type": "textbox",
+      "value": "Banana",
+      "placeholder": "A thing, like Banana",
+      "remember": false,
+      "note": "The word to look up. Enter does the same as the button.",
+      "w": 12,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "click",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "go",
+              "note": "Enter in the text box does what the button does."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "enter"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onEnter": [
+        {
+          "do": "click",
+          "target": "go",
+          "note": "Enter in the text box does what the button does.",
+          "node": "n1"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 13,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Look up",
+      "style": "primary",
+      "note": "Go inside: one call, a Choose for the title, then five Put into a part.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 260,
+            "props": {
+              "target": "word",
+              "note": "The word typed in the text box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://en.wikipedia.org/api/rest_v1/page/summary/{{wire:w8}}",
+              "continueOnError": true,
+              "note": "Asks for the summary of the article with that title. It keeps going if there is none, so the card can say so."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "choose",
+            "x": 580,
+            "y": 240,
+            "props": {
+              "if": "{{wire:w9}}",
+              "then": "{{wire:w10}}",
+              "else": "Nothing found for that word. Check the spelling and the capitals.",
+              "note": "Gives the title when the call went well. Otherwise gives the \"nothing found\" line."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "set",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "target": "head",
+              "value": "{{wire:w11}}",
+              "note": "What Choose gave, into the big label."
+            }
+          },
+          {
+            "id": "n5",
+            "kind": "set",
+            "x": 1100,
+            "y": 80,
+            "props": {
+              "target": "short",
+              "value": "{{wire:w12}}",
+              "note": "The one-line description, into the second label."
+            }
+          },
+          {
+            "id": "n6",
+            "kind": "set",
+            "x": 1360,
+            "y": 80,
+            "props": {
+              "target": "pic",
+              "value": "{{wire:w13}}",
+              "note": "The picture address, into the picture."
+            }
+          },
+          {
+            "id": "n7",
+            "kind": "set",
+            "x": 1620,
+            "y": 80,
+            "props": {
+              "target": "text",
+              "value": "{{wire:w14}}",
+              "note": "The summary, into the wide label."
+            }
+          },
+          {
+            "id": "n8",
+            "kind": "set",
+            "x": 1880,
+            "y": 80,
+            "props": {
+              "target": "more",
+              "value": "{{wire:w15}}",
+              "note": "The address of the whole article, into the link."
+            }
+          },
+          {
+            "id": "n9",
+            "kind": "status",
+            "x": 2140,
+            "y": 80,
+            "props": {
+              "text": "Looked up \"{{wire:w16}}\".",
+              "note": "Says which word was looked up, in the status bar."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n4",
+              "done"
+            ],
+            "to": [
+              "n5",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n5",
+              "done"
+            ],
+            "to": [
+              "n6",
+              "run"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n6",
+              "done"
+            ],
+            "to": [
+              "n7",
+              "run"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n7",
+              "done"
+            ],
+            "to": [
+              "n8",
+              "run"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n8",
+              "done"
+            ],
+            "to": [
+              "n9",
+              "run"
+            ]
+          },
+          {
+            "id": "w8",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "url"
+            ]
+          },
+          {
+            "id": "w9",
+            "from": [
+              "n2",
+              "ok"
+            ],
+            "to": [
+              "n3",
+              "if"
+            ]
+          },
+          {
+            "id": "w10",
+            "from": [
+              "n2",
+              "json.title"
+            ],
+            "to": [
+              "n3",
+              "then"
+            ]
+          },
+          {
+            "id": "w11",
+            "from": [
+              "n3",
+              "value"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          },
+          {
+            "id": "w12",
+            "from": [
+              "n2",
+              "json.description"
+            ],
+            "to": [
+              "n5",
+              "value"
+            ]
+          },
+          {
+            "id": "w13",
+            "from": [
+              "n2",
+              "json.thumbnail.source"
+            ],
+            "to": [
+              "n6",
+              "value"
+            ]
+          },
+          {
+            "id": "w14",
+            "from": [
+              "n2",
+              "json.extract"
+            ],
+            "to": [
+              "n7",
+              "value"
+            ]
+          },
+          {
+            "id": "w15",
+            "from": [
+              "n2",
+              "json.content_urls.desktop.page"
+            ],
+            "to": [
+              "n8",
+              "value"
+            ]
+          },
+          {
+            "id": "w16",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n9",
+              "text"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "url",
+            "name": "Address"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://en.wikipedia.org/api/rest_v1/page/summary/{{word}}",
+          "continueOnError": true,
+          "note": "Asks for the summary of the article with that title. It keeps going if there is none, so the card can say so.",
+          "as": "go_n2",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "head",
+          "value": "{{go_n2.ok ? go_n2.json.title : 'Nothing found for that word. Check the spelling and the capitals.'}}",
+          "note": "What Choose gave, into the big label.",
+          "node": "n4"
+        },
+        {
+          "do": "set",
+          "target": "short",
+          "value": "{{go_n2.json.description}}",
+          "note": "The one-line description, into the second label.",
+          "node": "n5"
+        },
+        {
+          "do": "set",
+          "target": "pic",
+          "value": "{{go_n2.json.thumbnail.source}}",
+          "note": "The picture address, into the picture.",
+          "node": "n6"
+        },
+        {
+          "do": "set",
+          "target": "text",
+          "value": "{{go_n2.json.extract}}",
+          "note": "The summary, into the wide label.",
+          "node": "n7"
+        },
+        {
+          "do": "set",
+          "target": "more",
+          "value": "{{go_n2.json.content_urls.desktop.page}}",
+          "note": "The address of the whole article, into the link.",
+          "node": "n8"
+        },
+        {
+          "do": "status",
+          "text": "Looked up \"{{word}}\".",
+          "note": "Says which word was looked up, in the status bar.",
+          "node": "n9"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "head",
+      "type": "label",
+      "text": "Nothing looked up yet.",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "The title of the article, or a line that says nothing was found.",
+      "w": 30
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 12,
+      "id": "short",
+      "type": "label",
+      "text": "",
+      "look": {
+        "italic": true
+      },
+      "note": "The one-line description of the article.",
+      "w": 30
+    },
+    {
+      "h": 7,
+      "x": 0,
+      "y": 14,
+      "id": "pic",
+      "type": "image",
+      "fit": "contain",
+      "alt": "The picture of the article",
+      "note": "The picture of the article. Hidden while there is none.",
+      "w": 10
+    },
+    {
+      "h": 10,
+      "x": 11,
+      "y": 14,
+      "id": "text",
+      "type": "label",
+      "text": "",
+      "note": "The summary: the first lines of the article. It is ten rows tall, so a long summary fits.",
+      "w": 19
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 25,
+      "id": "more",
+      "type": "link",
+      "text": "Read the whole article",
+      "url": "https://en.wikipedia.org/wiki/Main_Page",
+      "note": "Opens the article in a new tab. It starts at the front page of Wikipedia. After a look-up its address comes from the answer.",
+      "w": 12
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 27,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call and any error.",
+      "w": 30
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "title": "09.04 · Notify",
+  "description": "Press Tell me: a desktop notification shows the words from the box.",
+  "note": "Chapter 9, Doing things. Go inside the button. Notify has a Text (wired from the text box) and a Title (typed, under more options). The first time, the browser may ask if this page may show notifications.",
+  "group": "Factory 09 · Doing things",
+  "host": "https://example.com",
+  "path": "/banana/factory-09-04-notify",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 9
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Notify: a message outside the page.\nFor: telling the person something while they look at another tab.\nIn: a text, and a title if you want one.\nOut: nothing to wire on. A desktop notification shows.\nWhen: something finished or needs a look, not when the person is already watching (use a label or a status line).",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 6
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 10,
+      "id": "words",
+      "type": "textbox",
+      "value": "The tea is ready.",
+      "placeholder": "What to say",
+      "remember": false,
+      "note": "The words the notification shows.",
+      "w": 16
+    },
+    {
+      "h": 1,
+      "x": 17,
+      "y": 10,
+      "id": "tell",
+      "type": "button",
+      "text": "Tell me",
+      "style": "primary",
+      "note": "Go inside: \"clicked\" runs Notify, with the words wired in.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 240,
+            "props": {
+              "target": "words",
+              "note": "The text box \"words\". Its value dot gives the message."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "notify",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "text": "{{wire:w2}}",
+              "title": "Banana Studio",
+              "note": "Shows a desktop notification with the wired words under the title \"Banana Studio\"."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "text"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "notify",
+          "text": "{{words}}",
+          "title": "Banana Studio",
+          "note": "Shows a desktop notification with the wired words under the title \"Banana Studio\".",
+          "node": "n2"
+        }
+      ]
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 12,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "w": 30,
+      "note": "Says that a notification was sent, or why it could not be."
+    }
+  ]
+}

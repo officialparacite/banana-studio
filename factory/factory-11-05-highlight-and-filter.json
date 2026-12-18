@@ -1,0 +1,227 @@
+{
+  "title": "11.05 · Highlight and filter",
+  "description": "On a Wikipedia article, type a word: one button colors the paragraphs that have it, the other hides the paragraphs that don't.",
+  "note": "Chapter 11, Parts on an existing site. Go inside each button. Both work on the same selector, #mw-content-text p (every paragraph of the article), and both take the word from the text box by a wire. Highlight colors the matches and leaves the rest. Filter the site hides the rest. To get every paragraph back, empty the box and press Only these. With an empty box, Highlight colors every paragraph. In the builder, press \"Design on the site\" to see where the part sits. To try it for real: Export, install, and open any article of English Wikipedia.",
+  "group": "Factory 11 · Parts on an existing site",
+  "kind": "site",
+  "host": "https://en.wikipedia.org",
+  "match": [
+    "https://en.wikipedia.org/wiki/*"
+  ],
+  "designUrl": "https://en.wikipedia.org/wiki/Banana",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 18,
+      "h": 17,
+      "place": {
+        "mode": "fixed",
+        "right": 20,
+        "bottom": 20
+      }
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Highlight and Filter the site: change what the site shows.\nFor: finding the few rows or paragraphs that matter on a long page.\nIn: a selector for the pieces, and a word they must have.\nOut: nothing to wire on. Matches get a color, or the others are hidden.\nWhen: the site has no filter of its own. An empty word in Filter shows all again.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 16,
+      "h": 10
+    },
+    {
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call, each status line and any error.",
+      "x": 1,
+      "y": 13,
+      "w": 16,
+      "h": 3
+    },
+    {
+      "h": 6,
+      "x": 0,
+      "y": 18,
+      "id": "tools",
+      "type": "panel",
+      "title": "Find in this article",
+      "note": "A small box that stays in the bottom left corner and holds the word and the two buttons.",
+      "w": 18,
+      "place": {
+        "mode": "fixed",
+        "left": 20,
+        "bottom": 20
+      }
+    },
+    {
+      "h": 1,
+      "x": 1,
+      "y": 20,
+      "id": "word",
+      "type": "textbox",
+      "value": "potassium",
+      "placeholder": "A word",
+      "remember": false,
+      "note": "The word both buttons look for. Empty it and press Only these to show every paragraph again.",
+      "w": 16
+    },
+    {
+      "h": 1,
+      "x": 1,
+      "y": 22,
+      "id": "mark",
+      "type": "button",
+      "text": "Highlight",
+      "style": "primary",
+      "note": "Go inside: Highlight colors the paragraphs that have the word.",
+      "w": 8,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 240,
+            "props": {
+              "target": "word",
+              "note": "The text box \"word\". Its value dot gives the word to look for."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "highlight",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "selector": "#mw-content-text p",
+              "color": "#fff3b0",
+              "note": "Colors every paragraph of the article that has the word, in light yellow.",
+              "contains": "{{wire:w2}}"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "contains"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "highlight",
+          "selector": "#mw-content-text p",
+          "color": "#fff3b0",
+          "note": "Colors every paragraph of the article that has the word, in light yellow.",
+          "contains": "{{word}}",
+          "node": "n2"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 9,
+      "y": 22,
+      "id": "only",
+      "type": "button",
+      "text": "Only these",
+      "note": "Go inside: Filter the site hides the paragraphs that don't have the word.",
+      "w": 8,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 240,
+            "props": {
+              "target": "word",
+              "note": "The text box \"word\". Its value dot gives the word to keep."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "filter",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "selector": "#mw-content-text p",
+              "text": "{{wire:w2}}",
+              "note": "Hides every paragraph of the article that does not have the word."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "text"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "filter",
+          "selector": "#mw-content-text p",
+          "text": "{{word}}",
+          "note": "Hides every paragraph of the article that does not have the word.",
+          "node": "n2"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "title": "11.02 · A floating part",
+  "description": "On a Wikipedia article, a small link hangs just above the title and opens the article's summary as data.",
+  "note": "Chapter 11, Parts on an existing site. Select the link and look at \"On the site\": Floating, over #firstHeading, 26 pixels up from its top left corner. It moves with the title and pushes nothing aside. Go inside the link: Page address gives the article's name, and Join text builds the link's address from it. In the builder, press \"Design on the site\" to see where the part sits. To try it for real: Export, install, and open any article of English Wikipedia.",
+  "group": "Factory 11 · Parts on an existing site",
+  "kind": "site",
+  "host": "https://en.wikipedia.org",
+  "match": [
+    "https://en.wikipedia.org/wiki/*"
+  ],
+  "designUrl": "https://en.wikipedia.org/wiki/Banana",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 18,
+      "h": 12,
+      "place": {
+        "mode": "fixed",
+        "right": 20,
+        "bottom": 20
+      }
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Floating: a part that hangs over an element.\nFor: a small extra that must not move the site's content.\nIn: a selector for the element, and how far across and down from its corner.\nOut: the link, over the page, moving with the title.\nWhen: the site's layout is tight. If the part may push content aside, see 11.01.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 16,
+      "h": 9
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 13,
+      "id": "asData",
+      "type": "link",
+      "text": "This article as data",
+      "url": "{{'https://en.wikipedia.org/api/rest_v1/page/summary/' | glue(site.parts[1])}}",
+      "note": "Floats just above the article's title. Go inside: its address is built from the page address.",
+      "w": 9,
+      "place": {
+        "mode": "float",
+        "anchor": "#firstHeading",
+        "dx": 0,
+        "dy": -26
+      },
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "site",
+            "x": 40,
+            "y": 80,
+            "props": {
+              "note": "The address of the article, in pieces. Counted from 0, piece 1 is its name, like Banana."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "join",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "text": "https://en.wikipedia.org/api/rest_v1/page/summary/{{wire:w1}}",
+              "note": "The summary address of Wikipedia, with the article's name in the gap at its end."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "n1",
+              "parts[1]"
+            ],
+            "to": [
+              "n2",
+              "text"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "url"
+            ]
+          }
+        ],
+        "pins": [],
+        "fed": [
+          "url"
+        ]
+      }
+    }
+  ]
+}

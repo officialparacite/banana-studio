@@ -1,0 +1,279 @@
+{
+  "title": "08.04 · Filter keeps some rows",
+  "description": "Type a price and press Show: of twelve products, the table gets only those that cost more.",
+  "note": "Chapter 8, Lists and tables. DummyJSON (dummyjson.com) is a free practice API of a made-up shop, no key, no sign-in. Inside the button, the list goes through a Filter before it reaches the table: the Filter checks the price of each row against the number in the text box.",
+  "group": "Factory 08 · Lists and tables",
+  "host": "https://example.com",
+  "path": "/banana/factory-08-04-filter-keeps-some-rows",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Filter keeps some rows: only the rows that pass a check go on.\nFor: cutting a list down to the rows you care about.\nIn: a list, a field name, a check (is, is more than ...) and a value.\nOut: a shorter list: the rows where the check holds.\nWhen: the site sends every row. When the site can search, ask it there.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "leastLabel",
+      "type": "label",
+      "text": "Price above",
+      "note": "Says what the text box is for.",
+      "w": 5
+    },
+    {
+      "h": 1,
+      "x": 5,
+      "y": 9,
+      "id": "least",
+      "type": "textbox",
+      "value": "50",
+      "remember": false,
+      "note": "The value the Filter checks each price against. Change it and press Show again.",
+      "w": 4
+    },
+    {
+      "h": 1,
+      "x": 10,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Show",
+      "style": "primary",
+      "note": "Go inside: the call's list goes into a Filter, and what the Filter keeps goes into the table.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://dummyjson.com/products?limit=12&select=title,price,category",
+              "note": "Asks for twelve products with their title, price and kind."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "ref",
+            "x": 320,
+            "y": 260,
+            "props": {
+              "target": "least",
+              "note": "The price typed in the text box."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "where",
+            "x": 580,
+            "y": 220,
+            "props": {
+              "list": "{{wire:w4}}",
+              "field": "price",
+              "op": "gt",
+              "value": "{{wire:w5}}",
+              "note": "Keeps the rows whose price is more than the typed value. The other rows are dropped."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "set",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "target": "shop",
+              "value": "{{wire:w6}}",
+              "note": "Puts the kept rows into the table."
+            }
+          },
+          {
+            "id": "n5",
+            "kind": "status",
+            "x": 1100,
+            "y": 80,
+            "props": {
+              "text": "Showing the products that cost more than {{wire:w7}}.",
+              "note": "Says which rows are shown, in the status bar."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "done"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n4",
+              "done"
+            ],
+            "to": [
+              "n5",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n1",
+              "json.products"
+            ],
+            "to": [
+              "n3",
+              "list"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "n3",
+              "value"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n3",
+              "value"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "n5",
+              "text"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n3",
+            "field": "field",
+            "name": "Field to check"
+          },
+          {
+            "node": "n3",
+            "field": "op",
+            "name": "Check"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://dummyjson.com/products?limit=12&select=title,price,category",
+          "note": "Asks for twelve products with their title, price and kind.",
+          "as": "go_n1",
+          "node": "n1"
+        },
+        {
+          "do": "set",
+          "target": "shop",
+          "value": "{{go_n1.json.products | where('price', least, 'gt')}}",
+          "note": "Puts the kept rows into the table.",
+          "node": "n4"
+        },
+        {
+          "do": "status",
+          "text": "Showing the products that cost more than {{least}}.",
+          "note": "Says which rows are shown, in the status bar.",
+          "node": "n5"
+        }
+      ]
+    },
+    {
+      "h": 8,
+      "x": 0,
+      "y": 11,
+      "id": "shop",
+      "type": "table",
+      "columns": [
+        {
+          "key": "title",
+          "title": "Product"
+        },
+        {
+          "key": "category",
+          "title": "Kind"
+        },
+        {
+          "key": "price",
+          "title": "Price"
+        }
+      ],
+      "empty": "No rows. Press Show, or type a lower price.",
+      "note": "Gets only the rows the Filter kept.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 20,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call and any error.",
+      "w": 30
+    }
+  ]
+}

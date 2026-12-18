@@ -9,6 +9,8 @@
 //   - the intro card is there: a first line, then For, In, Out, When
 //   - components inside don't sit on each other (260 apart in a row, or 140 apart between rows)
 //   - the page is at most 30 cells wide; every pin has a name; every call is a full https:// address
+//   - it is small: at most five parts besides the card (chapter 01, parts side by side: seven;
+//     chapter 12, small whole tools: eight)
 //   - no long dash in the file
 // verify() throws with every line that is wrong, so a chapter maker fails loudly.
 // The other names (verifyAll, recheck, finish) are the same checks in the shapes the makers call.
@@ -22,6 +24,7 @@ const { checkPage } = require(path.join(kit.REPO, 'lib', 'check.js'));
 const EVENTS = ['onClick', 'onEnter', 'onChange', 'onSelect', 'onLoad', 'onTimer'];
 const BEATS = ['For: ', 'In: ', 'Out: ', 'When: '];
 const WIDE = 30;
+const MAX_PARTS = { '01': 7, 12: 8, other: 5 };
 const filled = (s) => typeof s === 'string' && !!s.trim();
 
 // Every line that is wrong with this preset (an empty list when all is well), and some counts.
@@ -78,6 +81,8 @@ function look(name, text) {
   }
   if (/\u2014|\u2013/.test(text)) bad.push('a long dash in the file');
   const own = parts.filter((c) => c.id !== 'card' && c.id !== 'cardText').length;
+  const most = (m && MAX_PARTS[m[1]]) || MAX_PARTS.other;
+  if (own > most) bad.push(`${own} parts besides the card (at most ${most} in this chapter)`);
   return { bad, page, parts: parts.length, own, nodes, logic, check };
 }
 
@@ -123,4 +128,4 @@ finish.shows = function shows(saved, id, values, want) {
   console.log(`    ${id} with ${JSON.stringify(values)} shows ${JSON.stringify(got)}`);
 };
 
-module.exports = { verify, verifyFile: verify, verifyAll, recheck, finish, look };
+module.exports = { verify, verifyFile: verify, verifyAll, recheck, finish, look, MAX_PARTS };

@@ -1,0 +1,245 @@
+{
+  "title": "08.06 · Fill a dropdown from a list",
+  "description": "Press the button, and the dropdown gets its choices from a call: the 24 kinds of product the shop has.",
+  "note": "Chapter 8, Lists and tables. DummyJSON (dummyjson.com) is a free practice API of a made-up shop, no key, no sign-in. Inside the button, the answer (a list of texts) is wired into Fill a dropdown. Inside the dropdown, changed puts the choice into the label, to show that a filled dropdown works like any other.",
+  "group": "Factory 08 · Lists and tables",
+  "host": "https://example.com",
+  "path": "/banana/factory-08-06-fill-a-dropdown-from-a-list",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Fill a dropdown from a list: choices that come from a site.\nFor: a dropdown whose choices you can't know ahead of time.\nIn: a list from a call, wired into Fill a dropdown.\nOut: a dropdown with one choice for each item of the list.\nWhen: the choices change over time. Fixed choices are typed in Options.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Get the choices",
+      "style": "primary",
+      "note": "Go inside: the call, then Fill a dropdown with the list it gave.",
+      "w": 8,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://dummyjson.com/products/category-list",
+              "note": "Asks for the kinds of product. The answer is a list of 24 texts."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "options",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "kind",
+              "from": "{{wire:w4}}",
+              "note": "Makes each item of the list a choice of the dropdown."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "status",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "text": "The dropdown is filled. Pick a kind.",
+              "note": "Says what to do next, in the status bar."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "done"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n1",
+              "json"
+            ],
+            "to": [
+              "n2",
+              "from"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n1",
+            "field": "url",
+            "name": "Address"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://dummyjson.com/products/category-list",
+          "note": "Asks for the kinds of product. The answer is a list of 24 texts.",
+          "as": "go_n1",
+          "node": "n1"
+        },
+        {
+          "do": "options",
+          "target": "kind",
+          "from": "go_n1.json",
+          "note": "Makes each item of the list a choice of the dropdown.",
+          "node": "n2"
+        },
+        {
+          "do": "status",
+          "text": "The dropdown is filled. Pick a kind.",
+          "note": "Says what to do next, in the status bar.",
+          "node": "n3"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 9,
+      "y": 9,
+      "id": "kind",
+      "type": "dropdown",
+      "options": [
+        "Press the button first"
+      ],
+      "remember": false,
+      "note": "Starts with one typed choice. After the button it holds the shop's kinds. Go inside to see what changed does.",
+      "w": 10,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "set",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "chosen",
+              "value": "You chose: {{wire:w2}}",
+              "note": "The dropdown's value, into the label."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "changed"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "@self",
+              "value"
+            ],
+            "to": [
+              "n1",
+              "value"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onChange": [
+        {
+          "do": "set",
+          "target": "chosen",
+          "value": "You chose: {{kind}}",
+          "note": "The dropdown's value, into the label.",
+          "node": "n1"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "chosen",
+      "type": "label",
+      "text": "Nothing chosen yet.",
+      "note": "Shows the choice, each time the dropdown changes.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 13,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call and any error.",
+      "w": 30
+    }
+  ]
+}

@@ -285,10 +285,9 @@ const presetProblems = presetPages.flatMap((p, i) => [...Banana.validate(p).erro
 eq('there is a Factory preset, and the presets have no problems and no warnings', [presetFiles.length > 0, presetProblems], [true, []]);
 const unnoted = presetPages.flatMap((p, i) => [...(p.note ? [] : ['the page']), ...p.components.filter((c) => !c.note).map((c) => c.id), ...Banana.pageSteps(p).filter((st) => !st.note).map((st) => `a ${st.do} step`)].map((m) => `${presetFiles[i]}: ${m}`));
 eq('...every preset, part and step in them has a note', unnoted, []);
-yes('...in the Factory group, numbered in order, in files named factory-NN-word.json', presetPages.every((p, i) => p.group === 'Factory' && p.title.startsWith(String(i + 1).padStart(2, '0') + ' · ') && presetFiles[i].startsWith(`factory-${String(i + 1).padStart(2, '0')}-`)), presetFiles.join());
-// A preset reaches only the practice site (by an address on its own site) or made-up example.com sites.
-const presetHosts = presetPages.flatMap((p, i) => [new URL(p.host).hostname, ...Banana.requestHosts(p).hosts].filter((h) => h !== '127.0.0.1' && h !== 'example.com' && !h.endsWith('.example.com')).map((h) => `${presetFiles[i]}: ${h}`));
-eq('...and they call only the practice site or example.com', presetHosts, []);
+// Names, chapters, the intro card, what the presets cover and the sites they call: tests/factory.test.mjs.
+const presetNames = presetPages.map((p, i) => { const m = /^factory-(\d\d)-(\d\d)-[a-z0-9-]+\.json$/.exec(presetFiles[i]); return m && p.group.startsWith(`Factory ${m[1]} · `) && p.title.startsWith(`${m[1]}.${m[2]} · `) ? '' : presetFiles[i]; }).filter(Boolean);
+eq('...in files named factory-CC-NN-slug.json, each in its chapter\'s group, its title starting CC.NN', presetNames, []);
 // Exported from a throwaway folder that has only the presets' own libraries.
 const presetRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'banana-presets-'));
 if (fs.existsSync(path.join(factoryDir, 'libs'))) fs.cpSync(path.join(factoryDir, 'libs'), path.join(presetRoot, 'libs'), { recursive: true });

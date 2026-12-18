@@ -1,0 +1,340 @@
+{
+  "title": "08.05 · Count and Sum",
+  "description": "Ten products come back. Count says how many rows there are, and Sum adds up how many of each are in stock.",
+  "note": "Chapter 8, Lists and tables. DummyJSON (dummyjson.com) is a free practice API of a made-up shop, no key, no sign-in. Inside the button, the same list is wired into three places: the table, a Count and a Sum. Sum has a Field setting (\"stock\"): the number it adds up from every row.",
+  "group": "Factory 08 · Lists and tables",
+  "host": "https://example.com",
+  "path": "/banana/factory-08-05-count-and-sum",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Count and Sum: one number about a whole list.\nFor: a total at a glance: how many rows, or a field added up.\nIn: a list. Sum also takes the name of a field that holds numbers.\nOut: Count: how many items. Sum: that field added up over all rows.\nWhen: the total matters more than each row. Filter first to count some.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Count and add up",
+      "style": "primary",
+      "note": "Go inside: the list goes to the table, to Count and to Sum. Their numbers go into the badge and the label.",
+      "w": 8,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://dummyjson.com/products?limit=10&select=title,price,stock",
+              "note": "Asks for ten products with their title, price and stock."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "shop",
+              "value": "{{wire:w6}}",
+              "note": "Puts the list into the table, so you can see what is counted."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "count",
+            "x": 580,
+            "y": 240,
+            "props": {
+              "list": "{{wire:w7}}",
+              "note": "How many products the list has."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "set",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "target": "howMany",
+              "value": "{{wire:w9}} products",
+              "note": "The number from Count, into the badge."
+            }
+          },
+          {
+            "id": "n5",
+            "kind": "sum",
+            "x": 840,
+            "y": 240,
+            "props": {
+              "list": "{{wire:w8}}",
+              "field": "stock",
+              "note": "Adds up the \"stock\" field of every product."
+            }
+          },
+          {
+            "id": "n6",
+            "kind": "set",
+            "x": 1100,
+            "y": 80,
+            "props": {
+              "target": "total",
+              "value": "In stock, all together: {{wire:w10}}",
+              "note": "The number from Sum, into the label."
+            }
+          },
+          {
+            "id": "n7",
+            "kind": "status",
+            "x": 1360,
+            "y": 80,
+            "props": {
+              "text": "Counted and added up.",
+              "note": "Says the work is done, in the status bar."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "done"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n4",
+              "done"
+            ],
+            "to": [
+              "n6",
+              "run"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n6",
+              "done"
+            ],
+            "to": [
+              "n7",
+              "run"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n1",
+              "json.products"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n1",
+              "json.products"
+            ],
+            "to": [
+              "n3",
+              "list"
+            ]
+          },
+          {
+            "id": "w8",
+            "from": [
+              "n1",
+              "json.products"
+            ],
+            "to": [
+              "n5",
+              "list"
+            ]
+          },
+          {
+            "id": "w9",
+            "from": [
+              "n3",
+              "value"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          },
+          {
+            "id": "w10",
+            "from": [
+              "n5",
+              "value"
+            ],
+            "to": [
+              "n6",
+              "value"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n5",
+            "field": "field",
+            "name": "Field to add up"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://dummyjson.com/products?limit=10&select=title,price,stock",
+          "note": "Asks for ten products with their title, price and stock.",
+          "as": "go_n1",
+          "node": "n1"
+        },
+        {
+          "do": "set",
+          "target": "shop",
+          "value": "{{go_n1.json.products}}",
+          "note": "Puts the list into the table, so you can see what is counted.",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "howMany",
+          "value": "{{go_n1.json.products | count}} products",
+          "note": "The number from Count, into the badge.",
+          "node": "n4"
+        },
+        {
+          "do": "set",
+          "target": "total",
+          "value": "In stock, all together: {{go_n1.json.products | sum('stock')}}",
+          "note": "The number from Sum, into the label.",
+          "node": "n6"
+        },
+        {
+          "do": "status",
+          "text": "Counted and added up.",
+          "note": "Says the work is done, in the status bar.",
+          "node": "n7"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 9,
+      "y": 9,
+      "id": "howMany",
+      "type": "badge",
+      "text": "Not counted yet",
+      "tone": "blue",
+      "note": "Gets the number from Count.",
+      "w": 7
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "total",
+      "type": "label",
+      "text": "Nothing added up yet.",
+      "look": {
+        "bold": true
+      },
+      "note": "Gets the number from Sum.",
+      "w": 30
+    },
+    {
+      "h": 9,
+      "x": 0,
+      "y": 13,
+      "id": "shop",
+      "type": "table",
+      "columns": [
+        {
+          "key": "title",
+          "title": "Product"
+        },
+        {
+          "key": "stock",
+          "title": "In stock"
+        }
+      ],
+      "empty": "No rows yet. Press Count and add up.",
+      "note": "The rows that are counted. Add up the \"In stock\" column yourself to check Sum.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 23,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call and any error.",
+      "w": 30
+    }
+  ]
+}

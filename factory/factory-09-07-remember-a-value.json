@@ -1,0 +1,263 @@
+{
+  "title": "09.07 · Remember a value",
+  "description": "Press Order, then change the box within 4 seconds: the first label keeps what you ordered, the second follows the box.",
+  "note": "Chapter 9, Doing things. Go inside the button. Remember takes the box's value at the moment you press. After a Wait, two Put into a part components run: one wired from Remember's \"value\" dot, one wired straight from the box. Change the box during the wait and the two labels differ.",
+  "group": "Factory 09 · Doing things",
+  "host": "https://example.com",
+  "path": "/banana/factory-09-07-remember-a-value",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 9
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Remember: keep a value as it is now, for later.\nFor: holding a value still while the thing it came from changes.\nIn: a value. Here: the text box, at the moment of the press.\nOut: its \"value\" dot gives the kept value to what comes after.\nWhen: a later component needs the value as it was, not when the newest value is what you want.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 6
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 10,
+      "id": "drink",
+      "type": "textbox",
+      "value": "Tea",
+      "placeholder": "A drink",
+      "remember": false,
+      "note": "Press Order, then type another drink here before 4 seconds pass.",
+      "w": 16
+    },
+    {
+      "h": 1,
+      "x": 17,
+      "y": 10,
+      "id": "order",
+      "type": "button",
+      "text": "Order",
+      "style": "primary",
+      "note": "Go inside: Remember, Wait, then two Put into a part components.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 240,
+            "props": {
+              "target": "drink",
+              "note": "The text box \"drink\". Read when a component that uses it runs."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "keep",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "value": "{{wire:w5}}",
+              "name": "keptDrink",
+              "note": "Keeps the drink as it is at the press, under the name \"keptDrink\"."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "wait",
+            "x": 600,
+            "y": 80,
+            "props": {
+              "seconds": 4,
+              "note": "Four seconds to change the box."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "set",
+            "x": 880,
+            "y": 80,
+            "props": {
+              "target": "ordered",
+              "value": "You ordered: {{wire:w6}}",
+              "note": "Uses the remembered value, later: the drink from before the wait."
+            }
+          },
+          {
+            "id": "n5",
+            "kind": "set",
+            "x": 1160,
+            "y": 80,
+            "props": {
+              "target": "now",
+              "value": "The box says now: {{wire:w7}}",
+              "note": "Uses the box itself: the drink as it is after the wait."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "done"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n4",
+              "done"
+            ],
+            "to": [
+              "n5",
+              "run"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n5",
+              "value"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "keep",
+          "value": "{{drink}}",
+          "name": "keptDrink",
+          "note": "Keeps the drink as it is at the press, under the name \"keptDrink\".",
+          "node": "n2"
+        },
+        {
+          "do": "wait",
+          "seconds": 4,
+          "note": "Four seconds to change the box.",
+          "node": "n3"
+        },
+        {
+          "do": "set",
+          "target": "ordered",
+          "value": "You ordered: {{keptDrink}}",
+          "note": "Uses the remembered value, later: the drink from before the wait.",
+          "node": "n4"
+        },
+        {
+          "do": "set",
+          "target": "now",
+          "value": "The box says now: {{drink}}",
+          "note": "Uses the box itself: the drink as it is after the wait.",
+          "node": "n5"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 12,
+      "id": "ordered",
+      "type": "label",
+      "text": "You ordered: ...",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Gets the remembered value: the drink as it was when you pressed.",
+      "w": 30
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 14,
+      "id": "now",
+      "type": "label",
+      "text": "The box says now: ...",
+      "note": "Gets the box's value after the wait: the drink as it is now.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 16,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "w": 30,
+      "note": "Lists what ran and any error."
+    }
+  ]
+}

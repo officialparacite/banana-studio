@@ -1,0 +1,160 @@
+{
+  "title": "11.04 · Read a text from the site",
+  "description": "On a Wikipedia article, a label in the corner shows the title it read from the page.",
+  "note": "Chapter 11, Parts on an existing site. This logic is inside the page, not inside a part: click an empty spot of the board and Go inside. When the page opens, Read from the site takes the text of #firstHeading, and a wire carries it into the label. The selector is pinned as \"What to read\". In the builder the component only says what it would read, so the label keeps its first text there. In the builder, press \"Design on the site\" to see where the part sits. To try it for real: Export, install, and open any article of English Wikipedia.",
+  "group": "Factory 11 · Parts on an existing site",
+  "kind": "site",
+  "host": "https://en.wikipedia.org",
+  "match": [
+    "https://en.wikipedia.org/wiki/*"
+  ],
+  "designUrl": "https://en.wikipedia.org/wiki/Banana",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 18,
+      "h": 17,
+      "place": {
+        "mode": "fixed",
+        "right": 20,
+        "bottom": 20
+      }
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Read from the site: take a text the site shows.\nFor: using something that is on the site's page in your own parts.\nIn: a selector: #firstHeading, the article's title.\nOut: the text of the first match, on the \"value\" dot.\nWhen: no call gives the value. If the site has an API for it, call that instead.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 16,
+      "h": 10
+    },
+    {
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call, each status line and any error.",
+      "x": 1,
+      "y": 13,
+      "w": 16,
+      "h": 3
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 18,
+      "id": "seen",
+      "type": "label",
+      "text": "The title shows here on the site.",
+      "look": {
+        "bold": true
+      },
+      "note": "Stays in the bottom left corner. Gets the title that was read from the page.",
+      "w": 18,
+      "place": {
+        "mode": "fixed",
+        "left": 20,
+        "bottom": 20
+      }
+    }
+  ],
+  "inside": {
+    "nodes": [
+      {
+        "id": "n1",
+        "kind": "read",
+        "x": 320,
+        "y": 80,
+        "props": {
+          "selector": "#firstHeading",
+          "note": "Reads the article's title from the site's page."
+        }
+      },
+      {
+        "id": "n2",
+        "kind": "set",
+        "x": 600,
+        "y": 80,
+        "props": {
+          "target": "seen",
+          "value": "You are reading: {{wire:w3}}",
+          "note": "Puts the title that was read into the label, after \"You are reading: \"."
+        }
+      }
+    ],
+    "wires": [
+      {
+        "id": "w1",
+        "from": [
+          "@self",
+          "opened"
+        ],
+        "to": [
+          "n1",
+          "run"
+        ]
+      },
+      {
+        "id": "w2",
+        "from": [
+          "n1",
+          "done"
+        ],
+        "to": [
+          "n2",
+          "run"
+        ]
+      },
+      {
+        "id": "w3",
+        "from": [
+          "n1",
+          "value"
+        ],
+        "to": [
+          "n2",
+          "value"
+        ]
+      }
+    ],
+    "pins": [
+      {
+        "node": "n1",
+        "field": "selector",
+        "name": "What to read"
+      }
+    ]
+  },
+  "onLoad": [
+    {
+      "do": "read",
+      "selector": "#firstHeading",
+      "note": "Reads the article's title from the site's page.",
+      "as": "page_n1",
+      "node": "n1"
+    },
+    {
+      "do": "set",
+      "target": "seen",
+      "value": "You are reading: {{page_n1}}",
+      "note": "Puts the title that was read into the label, after \"You are reading: \".",
+      "node": "n2"
+    }
+  ]
+}
