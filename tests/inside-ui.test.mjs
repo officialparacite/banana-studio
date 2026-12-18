@@ -62,6 +62,20 @@ writePage('see-boss', Inside.compile(page('See the boss', [
   { id: 'boss', type: 'button', text: 'See the boss', x: 7, y: 0, w: 4, h: 1, inside: flow },
 ])).page);
 
+// A big inside for timing: 40 nodes and 60 wires.
+{
+  let g = Inside.empty();
+  const sums = [], says = [];
+  for (let i = 0; i < 20; i++) { g = Inside.addNode(g, 'add', { x: 260 + (i % 5) * 300, y: 80 + Math.floor(i / 5) * 360, props: { a: '1', b: String(i) } }); sums.push(g.nodes.at(-1).id); }
+  for (let i = 0; i < 20; i++) { g = Inside.addNode(g, 'status', { x: 400 + (i % 5) * 300, y: 260 + Math.floor(i / 5) * 360, props: { text: 'n ' } }); says.push(g.nodes.at(-1).id); }
+  g = Inside.connect(g, ['@self', 'clicked'], [says[0], 'run']);
+  for (let i = 1; i < 20; i++) g = Inside.connect(g, [says[i - 1], 'done'], [says[i], 'run']);
+  for (let i = 1; i < 20; i++) g = Inside.connect(g, [sums[i - 1], 'value'], [sums[i], 'a']);
+  for (let i = 0; i < 20; i++) g = Inside.connect(g, [sums[i], 'value'], [says[i], 'text'], { at: 2 });
+  g = Inside.connect(g, [sums[19], 'value'], [says[0], 'text'], { at: 0 });
+  writePage('big', Inside.compile(page('Big', [{ id: 'many', type: 'button', text: 'Many', x: 0, y: 0, w: 4, h: 1, inside: g }])).page);
+}
+
 server = spawn(process.execPath, ['server.js'], { cwd: tmp, env: { ...process.env, BANANA_PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
 let serverOut = '';
 server.stdout.on('data', (c) => { serverOut += c; });
@@ -368,6 +382,26 @@ try {
   await press('d', { meta: true });
   yes('Ctrl/Cmd + D duplicates the selected node, without its holes', await until(`(() => { const g = InsideView.inside(); const c = g.nodes.find((n) => n.kind === 'open' && n.id !== 'n2'); return c && c.props.url === '/practice/people/' && state.page.components.length === 2; })()`));
   yes('no errors on the second page', errors2.length === 0, errors2.slice(0, 3).join(' | '));
+
+  // ======== timing: a 2 s pan over 40 nodes and 60 wires ========
+  await evaluate(`InsideView.close(), true`);
+  const errors3 = await openBuilder('big');
+  await evaluate(`InsideView.open('many')`);
+  const counts = await evaluate(`({ nodes: document.querySelectorAll('.in-node:not(.in-edge)').length, wires: document.querySelectorAll('path.in-wire').length })`);
+  const timing = await evaluate(`(async () => {
+    const el = document.querySelector('.in-canvas'); const next = () => new Promise((r) => requestAnimationFrame(r));
+    for (let i = 0; i < 5; i++) await next();
+    const times = []; let last = performance.now(); const t0 = last;
+    while (performance.now() - t0 < 2000) {
+      el.dispatchEvent(new WheelEvent('wheel', { deltaX: 3, deltaY: 2, bubbles: true, cancelable: true, clientX: 600, clientY: 400 }));
+      await next(); const now = performance.now(); times.push(now - last); last = now;
+    }
+    const s = times.slice().sort((a, b) => a - b);
+    return { frames: times.length, fps: Math.round(times.length / ((last - t0) / 1000)), median: +s[Math.floor(s.length / 2)].toFixed(1), p95: +s[Math.floor(s.length * 0.95)].toFixed(1), worst: +s[s.length - 1].toFixed(1) };
+  })()`);
+  console.log(`TIMING ${JSON.stringify({ ...counts, ...timing })}`);
+  yes('40 nodes and 60 wires: a 2 s pan holds about 60 frames a second', counts.nodes === 40 && counts.wires === 60 && timing.fps >= 55 && timing.p95 <= 20, JSON.stringify({ ...counts, ...timing }));
+  yes('no errors on the big page', errors3.length === 0, errors3.slice(0, 3).join(' | '));
 } catch (e) {
   fails++;
   console.log('ERROR', e.stack || e);
