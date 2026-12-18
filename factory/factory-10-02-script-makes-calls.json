@@ -1,0 +1,238 @@
+{
+  "title": "10.02 · A Script makes calls itself",
+  "description": "Pick how many users to ask for, and one Script makes that many calls in a loop.",
+  "note": "Chapter 10, Script. JSONPlaceholder (jsonplaceholder.typicode.com) is a free practice API with ten made-up users, no key, no sign-in. Go inside the button: there is no Call an API, the Script calls request once per user, and the status bar still lists every call.",
+  "group": "Factory 10 · Script",
+  "host": "https://example.com",
+  "path": "/banana/factory-10-02-script-makes-calls",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "request in a Script: several calls in a loop.\nFor: calls that repeat, or depend on each other in your own way.\nIn: a number, wired into \"Give it\". The code calls request that often.\nOut: a result with names (one text) and count.\nWhen: you need a loop of calls. For one call, use Call an API (chapter 7).",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "manyLabel",
+      "type": "label",
+      "text": "How many users",
+      "note": "Says what the dropdown is for.",
+      "w": 7
+    },
+    {
+      "h": 1,
+      "x": 7,
+      "y": 9,
+      "id": "many",
+      "type": "dropdown",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "value": "3",
+      "remember": false,
+      "note": "How many calls the Script makes. It goes in as input.",
+      "w": 4
+    },
+    {
+      "h": 1,
+      "x": 12,
+      "y": 9,
+      "id": "ask",
+      "type": "button",
+      "text": "Ask for them",
+      "style": "primary",
+      "note": "Go inside: clicked runs one Script. The calls happen in its code.",
+      "w": 7,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "many",
+              "note": "The number chosen in the dropdown."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "code",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "code": "// \"input\" is how many users to ask for (5 at most). One call each, in a loop.\nconst many = Math.min(Number(input) || 1, 5);\nconst names = [];\nfor (let n = 1; n <= many; n++) {\n  const answer = await request('https://jsonplaceholder.typicode.com/users/' + n);\n  if (!answer.ok) throw new Error('User ' + n + ' answered ' + answer.status);\n  names.push(answer.json.name);\n}\nreturn { names: names.join(', '), count: names.length };",
+              "as": "people",
+              "note": "Asks for user 1, 2, 3 and so on, one call each, and keeps each name.",
+              "input": "{{wire:w4}}"
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "names",
+              "value": "Names: {{wire:w5}}",
+              "note": "The field \"names\" of the result, into the label."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "status",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "text": "One Script made {{wire:w6}} calls.",
+              "note": "The field \"count\" of the result, in a status line."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "done"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "input"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n2",
+              "result.names"
+            ],
+            "to": [
+              "n3",
+              "value"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n2",
+              "result.count"
+            ],
+            "to": [
+              "n4",
+              "text"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "code",
+          "code": "// \"input\" is how many users to ask for (5 at most). One call each, in a loop.\nconst many = Math.min(Number(input) || 1, 5);\nconst names = [];\nfor (let n = 1; n <= many; n++) {\n  const answer = await request('https://jsonplaceholder.typicode.com/users/' + n);\n  if (!answer.ok) throw new Error('User ' + n + ' answered ' + answer.status);\n  names.push(answer.json.name);\n}\nreturn { names: names.join(', '), count: names.length };",
+          "as": "people",
+          "note": "Asks for user 1, 2, 3 and so on, one call each, and keeps each name.",
+          "input": "{{many}}",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "names",
+          "value": "Names: {{people.names}}",
+          "note": "The field \"names\" of the result, into the label.",
+          "node": "n3"
+        },
+        {
+          "do": "status",
+          "text": "One Script made {{people.count}} calls.",
+          "note": "The field \"count\" of the result, in a status line.",
+          "node": "n4"
+        }
+      ]
+    },
+    {
+      "h": 2,
+      "x": 0,
+      "y": 11,
+      "id": "names",
+      "type": "label",
+      "text": "Pick a number, then Ask for them.",
+      "note": "The names of the made-up users, put here from the result.",
+      "w": 30
+    },
+    {
+      "h": 4,
+      "x": 0,
+      "y": 14,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call the Script made, and the line at the end.",
+      "w": 30
+    }
+  ]
+}

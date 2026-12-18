@@ -1,0 +1,180 @@
+{
+  "title": "04.02 · Subtract",
+  "description": "What is left of a budget: Subtract takes what was spent away from what you had.",
+  "note": "Chapter 4, Math. Go inside the label on the right: the budget goes into a of Subtract, the spending into b. The order matters here: swap the two wires and the answer changes its sign. No event is wired: it follows as you type.",
+  "group": "Factory 04 · Math",
+  "host": "https://example.com",
+  "path": "/banana/factory-04-02-subtract",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Subtract: a minus b.\nFor: what is left, or how far apart two numbers are.\nIn: the budget into a, what was spent into b.\nOut: a minus b: what is left. Below zero means too much was spent.\nWhen: the order of the two matters. Math works all the time, with no event.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "type": "textbox",
+      "remember": false,
+      "w": 6,
+      "id": "budget",
+      "value": "50",
+      "note": "What you had. It goes into a of Subtract."
+    },
+    {
+      "h": 1,
+      "x": 6,
+      "y": 9,
+      "id": "sign",
+      "type": "label",
+      "text": "-",
+      "look": {
+        "size": 18,
+        "bold": true,
+        "align": "center"
+      },
+      "note": "Only a sign, so the row reads like a sum.",
+      "w": 2
+    },
+    {
+      "h": 1,
+      "x": 8,
+      "y": 9,
+      "type": "textbox",
+      "remember": false,
+      "w": 6,
+      "id": "spent",
+      "value": "18",
+      "note": "What you spent. It goes into b of Subtract."
+    },
+    {
+      "h": 1,
+      "x": 14,
+      "y": 9,
+      "id": "equals",
+      "type": "label",
+      "text": "=",
+      "look": {
+        "size": 18,
+        "bold": true,
+        "align": "center"
+      },
+      "note": "Only words between the numbers and the result.",
+      "w": 2
+    },
+    {
+      "h": 1,
+      "x": 16,
+      "y": 9,
+      "type": "label",
+      "text": "{{budget - spent}}",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "w": 14,
+      "id": "left",
+      "note": "Go inside: Subtract writes this text. It shows what is left.",
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 80,
+            "props": {
+              "target": "budget",
+              "note": "The budget box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "spent",
+              "note": "The spent box."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "subtract",
+            "x": 320,
+            "y": 140,
+            "props": {
+              "a": "{{wire:w1}}",
+              "b": "{{wire:w2}}",
+              "note": "a minus b: the budget minus what was spent. Here 50 minus 18."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n3",
+              "a"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "n3",
+              "b"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "text"
+            ]
+          }
+        ],
+        "pins": [],
+        "fed": [
+          "text"
+        ]
+      }
+    }
+  ]
+}

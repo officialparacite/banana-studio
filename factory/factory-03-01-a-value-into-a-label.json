@@ -1,0 +1,124 @@
+{
+  "title": "03.01 · A value into a label",
+  "description": "Type a word and press Enter: a wire carries the text box's value into a label.",
+  "note": "Chapter 3, Values and wires. Go inside the text box. Its \"value\" dot is wired to the Value of Put into a part, and its \"enter\" dot runs that component. Nothing is called on the internet here: the value comes from the page itself.",
+  "group": "Factory 03 · Values and wires",
+  "host": "https://example.com",
+  "path": "/banana/factory-03-01-a-value-into-a-label",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "A value into a label: a wire carries what you typed.\nFor: showing what one part holds in another part.\nIn: the text box's value, taken from its \"value\" dot.\nOut: the same text, put into the label when you press Enter.\nWhen: a part should hand its value on. To follow every key, see 03.03.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "word",
+      "type": "textbox",
+      "placeholder": "Type a word, then press Enter",
+      "remember": false,
+      "note": "Type here and press Enter. Go inside: its value is wired into Put into a part.",
+      "w": 16,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "set",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "shown",
+              "value": "{{wire:w2}}",
+              "note": "Puts the wired value into the label below the box."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "enter"
+            ],
+            "to": [
+              "n1",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "@self",
+              "value"
+            ],
+            "to": [
+              "n1",
+              "value"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onEnter": [
+        {
+          "do": "set",
+          "target": "shown",
+          "value": "{{word}}",
+          "note": "Puts the wired value into the label below the box.",
+          "node": "n1"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "shown",
+      "type": "label",
+      "text": "Your word shows up here.",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Gets the text box's value each time Enter is pressed.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 13,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "w": 30,
+      "note": "Lists what ran and any error."
+    }
+  ]
+}

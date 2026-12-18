@@ -1,0 +1,213 @@
+{
+  "title": "05.02 · Choose picks one of two texts",
+  "description": "The basket says \"Free delivery\" from 50 up, and \"Add N more\" below that.",
+  "note": "Chapter 5, Logic. Builds on 05.01: Compare still gives yes or no, and Choose turns that into one of two texts. Go inside the advice label and follow the wires from left to right.",
+  "group": "Factory 05 · Logic",
+  "host": "https://example.com",
+  "path": "/banana/factory-05-02-choose-one-of-two-texts",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Choose: one text when yes, another when no.\nFor: showing one of two values, picked by a yes or no.\nIn: a yes or no (if), a value for yes (then), a value for no (else).\nOut: one of the two values. Here \"Free delivery\" or \"Add 8 more ...\".\nWhen: a text depends on a check. For two different actions, use If (05.03).",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "totalLabel",
+      "type": "label",
+      "text": "Basket total",
+      "note": "Says what the box is for.",
+      "w": 6
+    },
+    {
+      "h": 1,
+      "x": 6,
+      "y": 9,
+      "id": "total",
+      "type": "textbox",
+      "value": "42",
+      "placeholder": "a number",
+      "remember": false,
+      "note": "The basket total. Below 50 the advice says how much is missing.",
+      "w": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "advice",
+      "type": "label",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Go inside: Choose is wired into this text. It shows one of two texts.",
+      "w": 30,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 80,
+            "props": {
+              "target": "total",
+              "note": "The basket total typed in the box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "compare",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "a": "{{wire:w1}}",
+              "op": "gte",
+              "b": "50",
+              "note": "Is the total at least 50? This yes or no goes into \"if\" of Choose."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "subtract",
+            "x": 320,
+            "y": 220,
+            "props": {
+              "a": "50",
+              "b": "{{wire:w2}}",
+              "note": "50 minus the total: how much is still missing."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "join",
+            "x": 580,
+            "y": 220,
+            "props": {
+              "text": "Add {{wire:w3}} more for free delivery",
+              "note": "Makes the text for no: \"Add 8 more for free delivery\"."
+            }
+          },
+          {
+            "id": "n5",
+            "kind": "choose",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "if": "{{wire:w4}}",
+              "then": "Free delivery",
+              "else": "{{wire:w5}}",
+              "note": "Gives \"Free delivery\" when Compare says yes. Otherwise gives the Join text."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "a"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n3",
+              "b"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "value"
+            ],
+            "to": [
+              "n4",
+              "text"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "n5",
+              "if"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n4",
+              "value"
+            ],
+            "to": [
+              "n5",
+              "else"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n5",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "text"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n5",
+            "field": "then",
+            "name": "Text when yes"
+          }
+        ],
+        "fed": [
+          "text"
+        ]
+      },
+      "text": "{{(total >= 50) ? 'Free delivery' : ('Add ' | glue(50 - total, ' more for free delivery'))}}"
+    }
+  ]
+}

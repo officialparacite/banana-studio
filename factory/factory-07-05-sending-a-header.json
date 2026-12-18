@@ -1,0 +1,196 @@
+{
+  "title": "07.05 · Sending a header",
+  "description": "Type a word and press the button: the word rides along as a header, and the site says what it got.",
+  "note": "httpbin (httpbin.org) is a free echo site: /headers answers with the headers it was sent. Go inside the button and open more options on Call an API: Headers has one named text, X-Banana, filled by the wire from the text box.",
+  "group": "Factory 07 · Calls",
+  "host": "https://example.com",
+  "path": "/banana/factory-07-05-sending-a-header",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Sending a header: a named extra that rides with the call.\nFor: sites that want something extra with each call, like a token.\nIn: the address, plus one header: X-Banana, from the text box.\nOut: the headers the site got, as JSON. X-Banana is among them.\nWhen: a site's docs name a header. What you ask for goes in the address.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "word",
+      "type": "textbox",
+      "value": "ripe",
+      "placeholder": "A word",
+      "remember": false,
+      "note": "The word to send in the header X-Banana.",
+      "w": 10
+    },
+    {
+      "h": 1,
+      "x": 11,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Send the header",
+      "style": "primary",
+      "note": "Go inside: the call has a header, filled from the text box.",
+      "w": 8,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "word",
+              "note": "The word typed in the text box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://httpbin.org/headers",
+              "headers": {
+                "X-Banana": "{{wire:w3}}"
+              },
+              "as": "echo",
+              "note": "Asks httpbin which headers it got. Sends X-Banana with the typed word."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "got",
+              "value": "The site got X-Banana: {{wire:w4}}",
+              "note": "Reads X-Banana back out of the answer and shows it."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "headers"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n2",
+              "json.headers.X-Banana"
+            ],
+            "to": [
+              "n3",
+              "value"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "headers",
+            "name": "Headers to send"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://httpbin.org/headers",
+          "headers": {
+            "X-Banana": "{{word}}"
+          },
+          "as": "echo",
+          "note": "Asks httpbin which headers it got. Sends X-Banana with the typed word.",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "got",
+          "value": "The site got X-Banana: {{echo.json.headers.X-Banana}}",
+          "note": "Reads X-Banana back out of the answer and shows it.",
+          "node": "n3"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "got",
+      "type": "label",
+      "text": "Nothing sent yet.",
+      "note": "The header as the site got it, read from the answer.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 13,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call with its status number and time, and any error.",
+      "w": 30
+    }
+  ]
+}

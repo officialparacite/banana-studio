@@ -1,0 +1,180 @@
+{
+  "title": "04.01 · Add",
+  "description": "Two numbers and their sum: Add, wired between two text boxes and a label.",
+  "note": "Chapter 4, Math. Go inside the label on the right. The two text boxes are brought in, both go into Add, and Add goes to the label's Text. There is no button and no event: change a number and the sum follows.",
+  "group": "Factory 04 · Math",
+  "host": "https://example.com",
+  "path": "/banana/factory-04-01-add",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Add: a plus b.\nFor: the sum of two numbers.\nIn: two numbers, wired into a and b of Add.\nOut: a plus b, wired to the label's Text.\nWhen: you need a total of two values. Math works all the time, with no event.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "type": "textbox",
+      "remember": false,
+      "w": 6,
+      "id": "a",
+      "value": "2",
+      "note": "The first number. Inside the result label it goes into a of Add."
+    },
+    {
+      "h": 1,
+      "x": 6,
+      "y": 9,
+      "id": "sign",
+      "type": "label",
+      "text": "+",
+      "look": {
+        "size": 18,
+        "bold": true,
+        "align": "center"
+      },
+      "note": "Only a sign, so the row reads like a sum.",
+      "w": 2
+    },
+    {
+      "h": 1,
+      "x": 8,
+      "y": 9,
+      "type": "textbox",
+      "remember": false,
+      "w": 6,
+      "id": "b",
+      "value": "3",
+      "note": "The second number. It goes into b of Add."
+    },
+    {
+      "h": 1,
+      "x": 14,
+      "y": 9,
+      "id": "equals",
+      "type": "label",
+      "text": "=",
+      "look": {
+        "size": 18,
+        "bold": true,
+        "align": "center"
+      },
+      "note": "Only words between the numbers and the result.",
+      "w": 2
+    },
+    {
+      "h": 1,
+      "x": 16,
+      "y": 9,
+      "type": "label",
+      "text": "{{a + b}}",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "w": 14,
+      "id": "result",
+      "note": "Go inside: Add writes this text. It follows the boxes as you type.",
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 80,
+            "props": {
+              "target": "a",
+              "note": "The first box. A text that holds a number counts as that number."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "b",
+              "note": "The second box."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "add",
+            "x": 320,
+            "y": 140,
+            "props": {
+              "a": "{{wire:w1}}",
+              "b": "{{wire:w2}}",
+              "note": "a plus b: here 2 plus 3."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n3",
+              "a"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "n3",
+              "b"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "text"
+            ]
+          }
+        ],
+        "pins": [],
+        "fed": [
+          "text"
+        ]
+      }
+    }
+  ]
+}

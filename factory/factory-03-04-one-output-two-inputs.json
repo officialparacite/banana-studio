@@ -1,0 +1,184 @@
+{
+  "title": "03.04 · One output, two inputs",
+  "description": "One value, used twice: the typed name goes into a label and into a status line.",
+  "note": "Chapter 3, Values and wires. Go inside the button. Two wires leave the same \"value\" dot: one ends in the gap of the greeting, the other in the gap of the status line. Press Greet and both show the name.",
+  "group": "Factory 03 · Values and wires",
+  "host": "https://example.com",
+  "path": "/banana/factory-03-04-one-output-two-inputs",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "One output, two inputs: draw a second wire from the same dot.\nFor: using one value in more than one place.\nIn: the name from the text box, taken once.\nOut: the name in the greeting and in the status line.\nWhen: two components need the same value. A dot can feed many wires.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "name",
+      "type": "textbox",
+      "value": "Mira",
+      "placeholder": "Type a name",
+      "remember": false,
+      "note": "The name both wires carry.",
+      "w": 16
+    },
+    {
+      "h": 1,
+      "x": 17,
+      "y": 9,
+      "id": "greet",
+      "type": "button",
+      "text": "Greet",
+      "style": "primary",
+      "note": "Go inside: one value dot, two wires.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 240,
+            "props": {
+              "target": "name",
+              "note": "The text box \"name\". Two wires start at its value dot."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "set",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "target": "greeting",
+              "value": "Hello, {{wire:w3}}!",
+              "note": "First input: the name fills the gap in the greeting."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "status",
+            "x": 600,
+            "y": 80,
+            "props": {
+              "text": "Greeted {{wire:w4}}.",
+              "note": "Second input: the same name fills the gap in this status line."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "value"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n3",
+              "text"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "set",
+          "target": "greeting",
+          "value": "Hello, {{name}}!",
+          "note": "First input: the name fills the gap in the greeting.",
+          "node": "n2"
+        },
+        {
+          "do": "status",
+          "text": "Greeted {{name}}.",
+          "note": "Second input: the same name fills the gap in this status line.",
+          "node": "n3"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "greeting",
+      "type": "label",
+      "text": "Press Greet.",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "Gets \"Hello, ___!\" with the name in the gap.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 13,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "w": 30,
+      "note": "Shows the status line that got the same name."
+    }
+  ]
+}

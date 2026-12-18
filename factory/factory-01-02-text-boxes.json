@@ -1,0 +1,96 @@
+{
+  "title": "01.02 · Text boxes",
+  "description": "Four text boxes (plain, with a starting text, with several lines, a password) and a label that shows what two of them hold.",
+  "note": "Chapter 1, Parts and looks. Press Run and type in the first two boxes: the label under them follows as you type, because its Text names the boxes in double braces. Remember is off here, so the boxes start the same each time.",
+  "group": "Factory 01 · Parts and looks",
+  "host": "https://example.com",
+  "path": "/banana/factory-01-02-text-boxes",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Text boxes: where people type.\nFor: taking a word, a number, a few lines or a password.\nIn: what the person types. You set the gray hint and a starting text.\nOut: the text, as the box's value. A label can show it as it changes.\nWhen: the answer is free text. For a fixed set of choices, use a dropdown.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "name",
+      "type": "textbox",
+      "placeholder": "Your first name",
+      "remember": false,
+      "note": "A plain box. The gray words are its Placeholder: a hint that goes away when you type.",
+      "w": 14
+    },
+    {
+      "h": 1,
+      "x": 15,
+      "y": 9,
+      "id": "city",
+      "type": "textbox",
+      "value": "Lisbon",
+      "placeholder": "Your city",
+      "remember": false,
+      "note": "A box with a starting text (its Value).",
+      "w": 15
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "hello",
+      "type": "label",
+      "text": "Hello, {{name | default('you')}}, from {{city}}.",
+      "note": "Follows the two boxes above: its Text names them in double braces.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 13,
+      "id": "about",
+      "type": "textbox",
+      "multiline": true,
+      "placeholder": "A few lines about the trip",
+      "remember": false,
+      "note": "Several lines is ticked, and the box is three rows tall.",
+      "w": 30
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 17,
+      "id": "secret",
+      "type": "textbox",
+      "password": true,
+      "placeholder": "A password (shown as dots)",
+      "note": "Password is ticked: what you type shows as dots, and it is never remembered.",
+      "w": 14
+    }
+  ]
+}

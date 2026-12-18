@@ -1,0 +1,97 @@
+{
+  "title": "02.06 · The page's timer",
+  "description": "The page's own timer is wired to a Status line, so a new line with the time shows up every six seconds.",
+  "note": "Chapter 2, Going inside: events. Press Run and wait: every six seconds a line is added to the status bar. The page's settings hold how often (Every: 0.1 minutes here, so you need not wait long; a real page would use minutes). Go inside the page: \"every few minutes\" runs a Status line.",
+  "group": "Factory 02 · Going inside: events",
+  "host": "https://example.com",
+  "path": "/banana/factory-02-06-page-timer",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "The page's timer: every so often, do this.\nFor: work that repeats while the page stays open.\nIn: nothing from the person: the page gives the event \"every few minutes\".\nOut: whatever is wired to it runs, again and again. Here: a Status line.\nWhen: something should stay fresh, like a count. Not for changing data.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "hint",
+      "type": "label",
+      "text": "Wait six seconds. Each time the timer goes off, a line is added below.",
+      "note": "Says what to wait for. The timer itself is the page's: there is no part for it.",
+      "w": 30
+    },
+    {
+      "h": 4,
+      "x": 0,
+      "y": 11,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet. The first line comes after six seconds.",
+      "note": "Shows a new line each time the timer goes off, newest first.",
+      "w": 30
+    }
+  ],
+  "every": 0.1,
+  "inside": {
+    "nodes": [
+      {
+        "id": "n1",
+        "kind": "status",
+        "x": 320,
+        "y": 80,
+        "props": {
+          "text": "The timer went off at {{now | date('HH:mm:ss')}}.",
+          "note": "Writes the time in the status bar, each time the timer goes off."
+        }
+      }
+    ],
+    "wires": [
+      {
+        "id": "w1",
+        "from": [
+          "@self",
+          "timer"
+        ],
+        "to": [
+          "n1",
+          "run"
+        ]
+      }
+    ],
+    "pins": []
+  },
+  "onTimer": [
+    {
+      "do": "status",
+      "text": "The timer went off at {{now | date('HH:mm:ss')}}.",
+      "note": "Writes the time in the status bar, each time the timer goes off.",
+      "node": "n1"
+    }
+  ]
+}

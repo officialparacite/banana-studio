@@ -1,0 +1,254 @@
+{
+  "title": "07.02 · A value in the address",
+  "description": "Type a number from 1 to 10 and press Look up: the number is wired into the end of the address.",
+  "note": "JSONPlaceholder has ten made-up users, one address each: /users/1 to /users/10. Go inside the button: the text box is on the left, and its wire ends in a hole at the end of the Address. The gray label shows the address as it was sent.",
+  "group": "Factory 07 · Calls",
+  "host": "https://example.com",
+  "path": "/banana/factory-07-02-value-in-the-address",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "A value in the address: ask for one thing by its number.\nFor: calls whose address names what you want, like /users/3.\nIn: what the user typed, wired into a hole in the Address.\nOut: the answer for that one user: name, address.city and more.\nWhen: a site has one address per thing. Not for a fixed address: 07.01.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "number",
+      "type": "textbox",
+      "value": "3",
+      "placeholder": "1 to 10",
+      "remember": false,
+      "note": "The user types a number here. It goes into the address.",
+      "w": 6
+    },
+    {
+      "h": 1,
+      "x": 7,
+      "y": 9,
+      "id": "go",
+      "type": "button",
+      "text": "Look up",
+      "style": "primary",
+      "note": "Go inside: the text box feeds the address of the call.",
+      "w": 6,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "number",
+              "note": "The number typed in the text box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "request",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "method": "GET",
+              "url": "https://jsonplaceholder.typicode.com/users/{{wire:w4}}",
+              "as": "user",
+              "note": "Asks for one user. The typed number fills the hole at the end of the address."
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "name",
+              "value": "Name: {{wire:w6}}, from {{wire:w5}}",
+              "note": "Puts name and address.city of the answer into the first label."
+            }
+          },
+          {
+            "id": "n4",
+            "kind": "set",
+            "x": 840,
+            "y": 80,
+            "props": {
+              "target": "asked",
+              "value": "Asked: {{wire:w7}}",
+              "note": "Shows the address as it was sent, number and all."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n3",
+              "done"
+            ],
+            "to": [
+              "n4",
+              "run"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "url"
+            ]
+          },
+          {
+            "id": "w5",
+            "from": [
+              "n2",
+              "json.address.city"
+            ],
+            "to": [
+              "n3",
+              "value"
+            ]
+          },
+          {
+            "id": "w6",
+            "from": [
+              "n2",
+              "json.name"
+            ],
+            "to": [
+              "n3",
+              "value"
+            ]
+          },
+          {
+            "id": "w7",
+            "from": [
+              "n2",
+              "url"
+            ],
+            "to": [
+              "n4",
+              "value"
+            ]
+          }
+        ],
+        "pins": [
+          {
+            "node": "n2",
+            "field": "url",
+            "name": "Address to ask"
+          }
+        ]
+      },
+      "onClick": [
+        {
+          "do": "request",
+          "method": "GET",
+          "url": "https://jsonplaceholder.typicode.com/users/{{number}}",
+          "as": "user",
+          "note": "Asks for one user. The typed number fills the hole at the end of the address.",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "name",
+          "value": "Name: {{user.json.name}}, from {{user.json.address.city}}",
+          "note": "Puts name and address.city of the answer into the first label.",
+          "node": "n3"
+        },
+        {
+          "do": "set",
+          "target": "asked",
+          "value": "Asked: {{user.url}}",
+          "note": "Shows the address as it was sent, number and all.",
+          "node": "n4"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "name",
+      "type": "label",
+      "text": "Type a number, then Look up.",
+      "note": "The name and the city of the answer are put here.",
+      "w": 30
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 12,
+      "id": "asked",
+      "type": "label",
+      "text": "",
+      "look": {
+        "color": "#64748b"
+      },
+      "note": "The address that was called, with the typed number in it.",
+      "w": 30
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 14,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Lists each call with its status number and time, and any error.",
+      "w": 30
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "title": "01.04 · Buttons and links",
+  "description": "Three buttons (main, plain, with a keyboard shortcut) and two links (a site in a new tab, a mail address).",
+  "note": "Chapter 1, Parts and looks. The buttons do nothing yet: a button only sends \"clicked\", and chapter 2 shows how to wire that inside. The links work as they are: press Run and click one.",
+  "group": "Factory 01 · Parts and looks",
+  "host": "https://example.com",
+  "path": "/banana/factory-01-04-buttons-and-links",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Buttons and links: things to click.\nFor: starting something (a button) or going somewhere (a link).\nIn: a click, or the button's shortcut key.\nOut: a button gives \"clicked\". A link opens its address.\nWhen: a click should do work: a button. Only open a page: a link.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "save",
+      "type": "button",
+      "text": "Save",
+      "style": "primary",
+      "note": "The main button: Style is primary, so it is filled. Keep one per page.",
+      "w": 6
+    },
+    {
+      "h": 1,
+      "x": 7,
+      "y": 9,
+      "id": "cancel",
+      "type": "button",
+      "text": "Cancel",
+      "note": "A plain button, for everything that is not the main thing.",
+      "w": 6
+    },
+    {
+      "h": 1,
+      "x": 14,
+      "y": 9,
+      "id": "refresh",
+      "type": "button",
+      "text": "Refresh (Alt+R)",
+      "key": "Alt+R",
+      "note": "A button with a Shortcut: pressing Alt+R is the same as a click.",
+      "w": 9
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "site",
+      "type": "link",
+      "text": "Open example.com in a new tab",
+      "url": "https://example.com/",
+      "note": "A link to a web address. New tab is on, as it is unless you turn it off.",
+      "w": 14
+    },
+    {
+      "h": 1,
+      "x": 15,
+      "y": 11,
+      "id": "mail",
+      "type": "link",
+      "text": "Write to the help desk",
+      "url": "mailto:help@example.com",
+      "newTab": false,
+      "note": "A link to a mail address: it opens your mail program. New tab is off.",
+      "w": 15
+    }
+  ]
+}

@@ -1,0 +1,250 @@
+{
+  "title": "10.03 · Script or a component?",
+  "description": "One text, two jobs: Join text does the first, and only a Script can do the second.",
+  "note": "Chapter 10, Script. Go inside the first label: one Join text, no code, and it follows the box as you type. Then go inside the button: a Script, because no component gives every word a capital letter.",
+  "group": "Factory 10 · Script",
+  "host": "https://example.com",
+  "path": "/banana/factory-10-03-script-or-a-component",
+  "theme": "light",
+  "grid": 24,
+  "version": "0.0.0",
+  "components": [
+    {
+      "id": "card",
+      "type": "panel",
+      "title": "What this shows",
+      "note": "The intro card: what this preset is for, what goes in, what comes out, and when to use it.",
+      "x": 0,
+      "y": 0,
+      "w": 30,
+      "h": 8
+    },
+    {
+      "id": "cardText",
+      "type": "label",
+      "text": "Script or a component: which one for the job?\nFor: choosing between a ready-made component and a Script.\nIn: the same text, once into a Join text and once into a Script.\nOut: Join text puts words around it. The Script gives each word a capital.\nWhen: no component does it: a loop, a sort. Not for joining, sums or checks.",
+      "look": {
+        "background": "#fffbe6",
+        "border": "#f1df9c",
+        "borderWidth": 1,
+        "radius": 8,
+        "color": "#5c4a00"
+      },
+      "note": "The four beats of the intro card. Read it first.",
+      "x": 1,
+      "y": 2,
+      "w": 28,
+      "h": 5
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 9,
+      "id": "phrase",
+      "type": "textbox",
+      "value": "the old stone bridge",
+      "placeholder": "a few words",
+      "remember": false,
+      "note": "The text that both jobs start from.",
+      "w": 14
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 11,
+      "id": "around",
+      "type": "label",
+      "note": "Job 1, no Script: go inside, a Join text puts words around the box. It follows as you type.",
+      "w": 30,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 80,
+            "props": {
+              "target": "phrase",
+              "note": "The words typed in the box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "join",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "text": "A page about \"{{wire:w1}}\".",
+              "note": "Words around a value: Join text does this. No Script needed."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "text"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "value"
+            ],
+            "to": [
+              "@self",
+              "text"
+            ]
+          }
+        ],
+        "pins": [],
+        "fed": [
+          "text"
+        ]
+      },
+      "text": "{{'A page about \"' | glue(phrase, '\".')}}"
+    },
+    {
+      "h": 1,
+      "x": 0,
+      "y": 13,
+      "id": "tidy",
+      "type": "button",
+      "text": "Capital letters",
+      "style": "primary",
+      "note": "Job 2, a Script: go inside. No component gives every word a capital.",
+      "w": 8,
+      "inside": {
+        "nodes": [
+          {
+            "id": "n1",
+            "kind": "ref",
+            "x": 40,
+            "y": 220,
+            "props": {
+              "target": "phrase",
+              "note": "The same words typed in the box."
+            }
+          },
+          {
+            "id": "n2",
+            "kind": "code",
+            "x": 320,
+            "y": 80,
+            "props": {
+              "code": "// A capital first letter for every word.\nconst words = String(input).split(' ').filter(Boolean);\nreturn words.map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ');",
+              "as": "withCapitals",
+              "note": "Gives every word a capital first letter. No component does this, so it is a Script.",
+              "input": "{{wire:w3}}"
+            }
+          },
+          {
+            "id": "n3",
+            "kind": "set",
+            "x": 580,
+            "y": 80,
+            "props": {
+              "target": "tidied",
+              "value": "{{wire:w4}}",
+              "note": "The result of the Script, into the label."
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": [
+              "@self",
+              "clicked"
+            ],
+            "to": [
+              "n2",
+              "run"
+            ]
+          },
+          {
+            "id": "w2",
+            "from": [
+              "n2",
+              "done"
+            ],
+            "to": [
+              "n3",
+              "run"
+            ]
+          },
+          {
+            "id": "w3",
+            "from": [
+              "n1",
+              "value"
+            ],
+            "to": [
+              "n2",
+              "input"
+            ]
+          },
+          {
+            "id": "w4",
+            "from": [
+              "n2",
+              "result"
+            ],
+            "to": [
+              "n3",
+              "value"
+            ]
+          }
+        ],
+        "pins": []
+      },
+      "onClick": [
+        {
+          "do": "code",
+          "code": "// A capital first letter for every word.\nconst words = String(input).split(' ').filter(Boolean);\nreturn words.map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ');",
+          "as": "withCapitals",
+          "note": "Gives every word a capital first letter. No component does this, so it is a Script.",
+          "input": "{{phrase}}",
+          "node": "n2"
+        },
+        {
+          "do": "set",
+          "target": "tidied",
+          "value": "{{withCapitals}}",
+          "note": "The result of the Script, into the label.",
+          "node": "n3"
+        }
+      ]
+    },
+    {
+      "h": 1,
+      "x": 9,
+      "y": 13,
+      "id": "tidied",
+      "type": "label",
+      "text": "Press Capital letters.",
+      "look": {
+        "size": 18,
+        "bold": true
+      },
+      "note": "The text with capitals, put here from the result of the Script.",
+      "w": 21
+    },
+    {
+      "h": 3,
+      "x": 0,
+      "y": 15,
+      "id": "status",
+      "type": "status",
+      "text": "Nothing has run yet.",
+      "note": "Shows that the Script ran, or what went wrong in the code.",
+      "w": 30
+    }
+  ]
+}
