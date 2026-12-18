@@ -1391,6 +1391,23 @@ try {
       && fs.existsSync(path.join(tmp, 'pages', `${fp.name}.json`)) && groupOf(fp.name) === 'Factory', `${await evaluate(sid, `${byId('sbMsg')}.textContent`)} / ${await evaluate(sid, pageNames)}`);
     await click(sid, await pos(sid, byId('factoryRestore')));
     yes('...and a second click says they are all here', await until(sid, `${byId('sbMsg')}.textContent === 'All the Factory presets are already here.'`), await evaluate(sid, `${byId('sbMsg')}.textContent`));
+
+    // ---- the Factory chapter groups start folded, once ----
+    const chapterOf = (n) => ['Factory 01 · Parts and looks', 'Factory 02 · Going inside: events', 'Factory 03 · Values and wires'][n];
+    const chapterPage = (n) => { const c = preset(91 + n, 'api', BUILDER); fs.writeFileSync(path.join(tmp, 'pages', `${c.name}.json`), JSON.stringify({ ...c.page, group: chapterOf(n) }, null, 2) + '\n'); return c.name; };
+    const chapterPages = [chapterPage(0), chapterPage(1)];
+    await evaluate(sid, `loadList().then(() => true)`);
+    const foldedAtFirst = await evaluate(sid, `JSON.stringify({ a: ${headOf(chapterOf(0))}?.classList.contains('closed'), b: ${headOf(chapterOf(1))}?.classList.contains('closed'), rows: !!${liOf(chapterPages[0])} || !!${liOf(chapterPages[1])},
+      plain: ${headOf('Factory')}?.classList.contains('closed'), mark: JSON.parse(localStorage.getItem('banana:builder-ui')).factoryFolded })`);
+    yes('the Factory chapter groups start folded (other groups stay as they were), and that is remembered', foldedAtFirst === JSON.stringify({ a: true, b: true, rows: false, plain: false, mark: true }), foldedAtFirst);
+    await click(sid, await pos(sid, headOf(chapterOf(0))));
+    await until(sid, `!!${liOf(chapterPages[0])}`);
+    chapterPages.push(chapterPage(2));
+    await evaluate(sid, `loadList().then(() => true)`);
+    const foldedLater = await evaluate(sid, `JSON.stringify({ a: ${headOf(chapterOf(0))}?.classList.contains('closed'), b: ${headOf(chapterOf(1))}?.classList.contains('closed'), c: ${headOf(chapterOf(2))}?.classList.contains('closed') })`);
+    yes('...only once: a chapter opened by hand stays open, and nothing is folded a second time', foldedLater === JSON.stringify({ a: false, b: true, c: false }), foldedLater);
+    for (const n of chapterPages) fs.rmSync(path.join(tmp, 'pages', `${n}.json`), { force: true });
+    await evaluate(sid, `loadList().then(() => true)`);
     await click(sid, await pos(sid, `document.querySelector('.tabs button[data-tab="props"]')`));
 
     yes('the builder page had no errors in these checks', b.errors.length === 0, b.errors.slice(0, 3).join(' | '));

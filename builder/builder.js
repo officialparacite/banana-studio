@@ -315,6 +315,13 @@ function drawPageList() {
   };
   const names = groupNames();
   if (!Array.isArray(ui.closedPageGroups)) ui.closedPageGroups = [];
+  // The Factory chapter groups start folded, once in each browser: what is opened after that stays open.
+  const chapters = names.filter((g) => /^Factory \d\d · /.test(g));
+  if (!ui.factoryFolded && chapters.length) {
+    ui.closedPageGroups = [...new Set([...ui.closedPageGroups, ...chapters])];
+    ui.factoryFolded = true;
+    saveUi();
+  }
   for (const g of names.length ? [...names, ''] : ['']) {
     const pages = state.pages.filter((p) => (p.group || '') === g);
     const closed = names.length > 0 && ui.closedPageGroups.includes(g);
@@ -2671,7 +2678,7 @@ function help() {
 <h3>The practice site</h3>
 <p>The builder comes with a made-up <a href="/practice" target="_blank" rel="noopener">practice site</a>: twelve invented people and ten tickets, with pages and an API (like <code>/practice/api/people</code>). It needs no sign-in and no bridge, so it is a safe place to try calls, tables and parts on a site.</p>
 <h3>The Factory presets</h3>
-<p>The <b>Factory</b> group in the Pages list holds the ready-made pages that come with Banana Studio. They are yours: change them, copy from them, or delete them.</p>
+<p>The twelve <b>Factory</b> groups in the Pages list ("Factory 01 · Parts and looks" to "Factory 12 · Small complete tools") hold the ready-made pages that come with Banana Studio. Click a group's name to open it. They are yours: change them, copy from them, or delete them.</p>
 <p><button id="factoryRestore" type="button">Bring back the Factory presets</button> puts back the ones you deleted and leaves the rest alone.</p>
 <h3>Making a page</h3>
 <p>Click <b>New</b>, then drag components from the left onto the grid (double-click one to add it below the rest). Drag a component to move it, drag its edges or corners to resize it. Moving a panel or group box takes along what's inside it. Click a component to set its look in the <b>Look</b> tab; double-click it to go inside. Click empty space to set up the page itself (its title, and the site and address it lives at). When a panel covers the whole page, click the page's title above it, or press Esc.</p>
