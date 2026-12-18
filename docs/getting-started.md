@@ -82,13 +82,13 @@ At the top right there is a red button, **Bridge: off. Click to install**.
 The bridge is a small userscript. The builder runs on your own machine, and a page there can't call other sites by itself. The bridge lets it do that through Tampermonkey. You need it for two things: calls to other sites while you build, and designing parts on a site. The practice site that comes with Banana Studio needs no bridge.
 
 1. Install the Tampermonkey extension in your browser, if you haven't.
-2. In the builder, click **Bridge: off. Click to install**. Tampermonkey opens its install page.
-3. Click **Install** there.
-4. Go back to the builder and reload it. The button turns green and says **Bridge: on**, with the bridge's version.
+2. In the builder, click **Bridge: off. Click to install**. A new tab opens for the install. Its title is **Script Installation**.
+3. Click **Install** there. The tab closes by itself.
+4. Go back to the builder and reload it. The button turns green and says **Bridge: on**, with the bridge's version in brackets, like **Bridge: on (0.5.0.035)**. The line at the bottom says **BRIDGE: ON**.
 
 If Tampermonkey shows a warning that it can't run scripts, open your browser's extensions page, open the details of Tampermonkey, turn on **Allow User Scripts**, and reload the builder.
 
-The first time the bridge calls a site, Tampermonkey asks whether to allow it. If the button ever says **Bridge: update**, click it, reinstall, and reload the builder.
+The first time the bridge calls a site, Tampermonkey may ask whether to allow it. Allow it. That first call can take a few seconds; the next ones are quick. If the button ever says **Bridge: update**, click it, reinstall, and reload the builder.
 
 ## 6. A tour of the screen
 
@@ -248,9 +248,11 @@ The presets that make calls use public practice services, so they need the bridg
 
 ![The Export tab](img/09-export.png)
 
-2. Click **Install in Tampermonkey**. Tampermonkey opens its install page. Click **Install**.
-3. Click **Open the page**. A new tab opens at the page's address, and your tool shows there in place of the site's own page.
-4. The first time the tool calls another site, Tampermonkey asks whether to allow it. Allow it.
+2. Click **Install in Tampermonkey**. A new tab named **Script Installation** opens, as it did for the bridge. Click **Install**. The tab closes by itself.
+3. Click **Open the page**. A new tab opens at the page's address, and your tool shows there in place of the site's own page. The tab's title is the page's title.
+4. Use it as you did in Run: type `3`, click **Look up**. The status bar of the tool shows the call, like `GET 200 jsonplaceholder.typicode.com/users/3`.
+
+The export lists the sites your tool calls. They are on the **Export** tab under **Calls**. Tampermonkey lets the tool call those without asking. If it does ask about a call, allow it.
 
 After a change, click **Export** again. Each export raises the version, so Tampermonkey sees it as an update: click **Install in Tampermonkey** again and it offers to update.
 
@@ -284,6 +286,8 @@ The project comes with a skill: a folder of plain files that teaches an AI codin
    ```
 
    The skill is copied to `banana-studio` in that folder, with a file that tells the agent where this project is. Without `--to` the command only prints how to use it and changes nothing.
+
+   For opencode the skills folder is `~/.config/opencode/skills`: `node tools/install-skill.js --to ~/.config/opencode/skills`.
 3. Ask your agent in plain words, for example: "Build a Banana Studio page with a text box and a button that looks a person up on the practice site and shows the name in a label."
 4. Keep the builder open. The page shows up in **Pages** and follows the agent's changes.
 

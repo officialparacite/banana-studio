@@ -197,6 +197,14 @@ try {
     && frame.left.w > 150 && frame.canvas.w > 600 && frame.right.w >= 300 && frame.right.h === frame.main.h && !!frame.panel && frame.panel.h > 400 && frame.tabs === 'Details|Help'
     && frame.bg === 'rgb(35, 39, 46)' && frame.edge === 'This button', JSON.stringify(frame));
   await shot('02-inside-open');
+  // A narrow window: the long hint in the line at the bottom must not push the page wider than the window.
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 700, deviceScaleFactor: 1, mobile: false }, sid);
+  await sleep(300);
+  const narrow = await evaluate(`JSON.stringify({ win: innerWidth, hint: document.getElementById('sbMsg').textContent.length, panel: Math.round(document.querySelector('#inside > .in-right').getBoundingClientRect().right),
+    bridge: Math.round(document.getElementById('bridge').getBoundingClientRect().right), bar: Math.round(document.querySelector('.statusbar').getBoundingClientRect().right) })`).then((t) => JSON.parse(t));
+  yes('in a window 1280 wide the inside still fits: Details, the Bridge button and the line at the bottom end inside the window', narrow.win === 1280 && narrow.hint > 100 && narrow.panel <= 1280 && narrow.bridge <= 1280 && narrow.bar <= 1280, JSON.stringify(narrow));
+  await send('Emulation.clearDeviceMetricsOverride', {}, sid);
+  await sleep(300);
 
   // ---- Call an API from the palette, wired from the click ----
   await click(await pos(`document.querySelector('.in-pitem[data-kind="request"]')`), 2);

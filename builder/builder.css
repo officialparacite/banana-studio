@@ -16,7 +16,8 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
-body { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+/* One column that never grows past the window: a long line in the status bar must not push the right column off the screen. */
+body { display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
 button, .button, select, input, textarea { font: inherit; color: inherit; }
 code, .mono { font-family: var(--mono); font-size: 12px; }
 code { background: var(--soft); padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; }
