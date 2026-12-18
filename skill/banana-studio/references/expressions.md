@@ -27,6 +27,8 @@ Names may contain `-` (`x-token`), so `{{a-b}}` is one name. Subtraction needs s
 
 To show braces as they are, put a backslash in front: `\{{name}}` (in JSON: `"\\{{name}}"`).
 
+A `{` or `}` can't stand between `{{` and `}}`, not even in a quoted text. Write `\x7b` for `{` and `\x7d` for `}` there: `{{'\x7b' | glue(name, '\x7d')}}`.
+
 ## Sums and choices
 
 | Write | Means |
@@ -65,11 +67,14 @@ Chain them left to right: `{{items | where('state', 'open') | pick('name') | joi
 | `unique` | drop repeats |
 | `pick('field')` | one field from each item |
 | `where('field')`, `where('field', value)` | items whose field is set, or equals the value (`7` and `'7'` count as equal) |
+| `where('field', value, 'gt')` | items whose field compares to the value another way: `is`, `isnt`, `gt`, `lt`, `gte`, `lte`, `contains`, `lacks` (the If step's checks) |
 | `slice(start, end)` | part of a list or text |
 | `join(', ')` | a list into one text |
 | `split(',')` | a text into a list (pieces trimmed, empty ones dropped) |
 | `lines` | a text into a list of its lines, each trimmed; empty and blank lines dropped |
 | `replace('from', 'to')` | every occurrence |
+| `glue(a, b)` | texts put end to end, never added up: `{{'Row ' | glue(n, ' of ', total)}}` (with `+`, two texts that hold numbers are added) |
+| `match('pattern')`, `match('pattern', 1)`, `match('pattern', 0, 'i')` | what a regular expression finds in a text (nothing found: an empty text); the number picks a group in brackets, `'i'` ignores capitals |
 | `contains(x)` | true/false: a list has the item, or a text has the piece (case ignored) |
 | `csv` | a list of objects into CSV text |
 | `default(x)` | `x` when the value is empty |

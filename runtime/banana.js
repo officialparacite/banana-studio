@@ -203,12 +203,25 @@ const Banana = (() => {
     reverse: (v) => (Array.isArray(v) ? v.slice().reverse() : toText(v).split('').reverse().join('')),
     unique: (v) => listOf(v).filter((x, i, all) => all.findIndex((y) => toText(y) === toText(x)) === i),
     pick: (v, key) => listOf(v).map((x) => field(x, key)),
-    where: (v, key, want) => listOf(v).filter((x) => (want === undefined ? truthy(field(x, key)) : same(field(x, key), want))),
+    where: (v, key, want, how) => {
+      // how: one of the If step's comparisons (gt, lt, contains ...); left out, it means "is".
+      if (how !== undefined && !Object.prototype.hasOwnProperty.call(CONDITIONS, how)) throw new Error(`where: "${how}" isn't a comparison. Use one of: ${Object.keys(CONDITIONS).join(', ')}.`);
+      return listOf(v).filter((x) => (want === undefined && how === undefined ? truthy(field(x, key)) : how === undefined ? same(field(x, key), want) : CONDITIONS[how](field(x, key), want)));
+    },
     slice: (v, start = 0, end) => (Array.isArray(v) ? v : toText(v)).slice(num(start), end === undefined ? undefined : num(end)),
     join: (v, sep = ', ') => listOf(v).map(toText).join(toText(sep)),
     split: (v, sep = ',') => toText(v).split(toText(sep)).map((x) => x.trim()).filter((x) => x !== ''),
     lines: (v) => toText(v).split(/\r?\n/).map((x) => x.trim()).filter((x) => x !== ''),
     replace: (v, from, to = '') => toText(v).split(toText(from)).join(toText(to)),
+    // Texts put end to end, never added up: {{ 'Row ' | glue(n, ' of ', total) }}.
+    glue: (v, ...more) => [v, ...more].map(toText).join(''),
+    // What a regular expression finds in a text ('' when nothing): match('\\d+'), match('(\\w+)@', 1), match('abc', 0, 'i').
+    match: (v, pattern, group = 0, flags = '') => {
+      let found = null;
+      try { found = new RegExp(toText(pattern), toText(flags).replace(/[^imsu]/g, '')).exec(toText(v)); } catch (e) { /* a pattern that can't be read finds nothing */ }
+      const hit = found ? found[num(group)] : undefined;
+      return hit === undefined ? '' : hit;
+    },
     contains: (v, x) => contains(v, x),
     csv: (v) => toCSV(v),
     default: (v, fallback) => (isEmpty(v) ? fallback : v),
@@ -235,7 +248,12 @@ const Banana = (() => {
         let j = i + 1;
         let text = '';
         while (j < src.length && src[j] !== c) {
-          if (src[j] === '\\' && j + 1 < src.length) { j++; text += { n: '\n', t: '\t' }[src[j]] || src[j]; } else text += src[j];
+          if (src[j] === '\\' && j + 1 < src.length) {
+            j++;
+            // \x7b is "{" and \x7d is "}": braces can't be written as they are between {{ and }}.
+            const hex = src[j] === 'x' ? /^[0-9a-fA-F]{2}/.exec(src.slice(j + 1)) : null;
+            if (hex) { text += String.fromCharCode(parseInt(hex[0], 16)); j += 2; } else text += { n: '\n', t: '\t' }[src[j]] || src[j];
+          } else text += src[j];
           j++;
         }
         if (j >= src.length) throw new Error(`a text starting at "${rest.slice(0, 12)}" has no closing ${c}`);
@@ -697,7 +715,7 @@ const Banana = (() => {
     page.components.forEach((c) => {
       if (!c || typeof c !== 'object') return;
       if (c.look !== undefined) for (const m of lookProblems(c.look, PART_LOOK)) err(`"${c.id}" look: ${m}`);
-      for (const key of ['text', 'title', 'placeholder', 'value', 'url', 'src', 'max']) {
+      for (const key of ['text', 'title', 'placeholder', 'value', 'url', 'src', 'max', 'rows']) {
         if (typeof c[key] !== 'string') continue;
         for (const m of c[key].matchAll(/(?<!\\)\{\{\s*([^{}]+?)\s*\}\}/g)) {
           try { parseExpr(m[1]); } catch (e) { err(`"${c.id}" ${key}: ${e.message}`); }
@@ -1056,8 +1074,21 @@ const Banana = (() => {
         e.scrollTop = top;
       };
       draw();
+      // "rows" that is only {{...}} follows what it names: the table is drawn again when that changes.
+      let fed;
+      const follow = () => {
+        if (typeof c.rows !== 'string' || !ONLY_TEMPLATE.test(c.rows.trim())) return;
+        const v = app.fillValue(c.rows);
+        const now = JSON.stringify(v);
+        if (now === fed) return;
+        fed = now;
+        rows = Array.isArray(v) ? v.slice() : v == null || v === '' ? [] : [v];
+        selected = -1;
+        draw();
+      };
       return {
         el: e,
+        refresh: follow,
         // The rows, plus "selected" (the clicked row) and "selectedIndex", for {{table.selected.x}}.
         get: () => Object.assign(rows.slice(), { selected: selected >= 0 ? rows[selected] : undefined, selectedIndex: selected }),
         set: (v) => {
@@ -1213,12 +1244,24 @@ const Banana = (() => {
       return { el: e, get: () => value, set: (v) => { value = v; if (isBlank(v)) { words.textContent = c.text || 'Choose a file or drop it here'; e.classList.remove('loaded'); } } };
     },
 
-    json(c) {
+    json(c, app) {
       const e = el('pre', 'bn-json');
-      let value = c.value;
+      // A "value" that is only {{...}} follows what it names: the box is drawn again when that changes.
+      const live = typeof c.value === 'string' && ONLY_TEMPLATE.test(c.value.trim());
+      let value = live ? undefined : c.value;
+      let fed;
       const show = () => { e.textContent = value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value, null, 2); };
+      const follow = () => {
+        if (!live) return;
+        const v = app.fillValue(c.value);
+        const now = JSON.stringify(v);
+        if (now === fed) return;
+        fed = now;
+        value = v;
+        show();
+      };
       show();
-      return { el: e, get: () => value, set: (v) => { value = v; show(); } };
+      return { el: e, get: () => value, set: (v) => { value = v; show(); }, refresh: follow };
     },
 
     status(c, app) {
@@ -2736,7 +2779,7 @@ button.primary { color: #fff; background: #2f6bff; border-color: #2f6bff; }
         f.keeps.forEach((x) => keeps.add(x));
       }
       // A part's own text that shows a value: a label "{{rows | count}} rows".
-      if (o.c) for (const key of ['text', 'title', 'value', 'url', 'src', 'max', 'placeholder']) if (typeof o.c[key] === 'string') namesIn(o.c[key], reads);
+      if (o.c) for (const key of ['text', 'title', 'value', 'url', 'src', 'max', 'placeholder', 'rows']) if (typeof o.c[key] === 'string') namesIn(o.c[key], reads);
       return { ...o, reads, writes, runs, keeps, puts };
     });
     const makers = new Map(); // a kept name -> the owners that keep it
