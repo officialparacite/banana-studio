@@ -1,0 +1,257 @@
+// The inside canvas (builder/inside/canvas.js) in a throwaway headless Chrome (fresh temporary
+// profile), driving the builder with real mouse and keyboard input. Calls go to the builder's
+// own practice site (/practice, made-up people), so nothing here touches a real site or your own Chrome.
+//   node tests/inside-ui.test.mjs
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium'].find((p) => fs.existsSync(p)) || 'google-chrome';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'banana-inside-'));
+let chrome, server;
+let fails = 0, count = 0;
+const yes = (name, cond, detail = '') => { count++; if (!cond) fails++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${detail !== '' ? `  (${detail})` : ''}`); };
+const guard = setTimeout(() => { console.log('GLOBAL TIMEOUT'); finish(1); }, 180000);
+
+// ---------- a throwaway copy of the project, with test pages ----------
+for (const d of ['lib', 'runtime', 'builder', 'bridge']) fs.cpSync(path.join(ROOT, d), path.join(tmp, d), { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'server.js'), path.join(tmp, 'server.js'));
+fs.mkdirSync(path.join(tmp, 'pages'));
+fs.mkdirSync(path.join(tmp, 'libs'));
+const freePort = async (from, span) => {
+  for (let n = 0; n < 200; n++) {
+    const port = from + Math.floor(Math.random() * span);
+    if (await new Promise((ok) => { const s = net.createServer(); s.once('error', () => ok(false)); s.listen(port, '127.0.0.1', () => s.close(() => ok(true))); })) return port;
+  }
+  throw new Error(`no free port from ${from} to ${from + span - 1} for the test server`);
+};
+const PORT = await freePort(7900, 100);
+const BUILDER = `http://127.0.0.1:${PORT}`;
+const page = (title, components, extra = {}) => ({ title, host: BUILDER, path: '/banana/x', theme: 'light', grid: 24, version: '0.0.0', components, ...extra });
+const writePage = (name, p) => fs.writeFileSync(path.join(tmp, `pages/${name}.json`), JSON.stringify(p, null, 2) + '\n');
+const readPage = (name) => JSON.parse(fs.readFileSync(path.join(tmp, `pages/${name}.json`), 'utf8'));
+// A blank button to wire from scratch.
+writePage('wire-me', page('Wire me', [
+  { id: 'alias', type: 'textbox', value: 'samr', remember: false, x: 0, y: 0, w: 6, h: 1 },
+  { id: 'look', type: 'button', text: 'Look up', x: 7, y: 0, w: 4, h: 1 },
+  { id: 'note', type: 'label', text: 'nothing yet', x: 0, y: 2, w: 8, h: 1 },
+]));
+
+server = spawn(process.execPath, ['server.js'], { cwd: tmp, env: { ...process.env, BANANA_PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
+let serverOut = '';
+server.stdout.on('data', (c) => { serverOut += c; });
+server.stderr.on('data', (c) => { serverOut += c; });
+for (let i = 0; i < 50 && !serverOut.includes('builder:'); i++) await sleep(100);
+if (!serverOut.includes(`builder: ${BUILDER}`)) { console.log(`ERROR the test's own server did not start: ${serverOut.trim()}`); finish(1); }
+
+// ---------- Chrome over a DevTools pipe ----------
+chrome = spawn(CHROME, [
+  '--headless=new', '--remote-debugging-pipe', `--user-data-dir=${tmp}/profile`, '--no-first-run', '--no-default-browser-check',
+  '--use-mock-keychain', '--disable-background-networking', '--disable-component-update', '--window-size=1600,1000',
+  '--no-sandbox', '--disable-gpu', 'about:blank',
+], { stdio: ['ignore', 'ignore', fs.openSync(`${tmp}/chrome-stderr.txt`, 'w'), 'pipe', 'pipe'] });
+const toChrome = chrome.stdio[3], fromChrome = chrome.stdio[4];
+let nextId = 1, buf = Buffer.alloc(0);
+const pending = new Map(), listeners = [];
+fromChrome.on('data', (chunk) => {
+  buf = Buffer.concat([buf, chunk]);
+  let i;
+  while ((i = buf.indexOf(0)) >= 0) {
+    const m = JSON.parse(buf.subarray(0, i).toString('utf8')); buf = buf.subarray(i + 1);
+    if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.reject(new Error(JSON.stringify(m.error))) : p.resolve(m.result); }
+    else listeners.forEach((l) => l(m));
+  }
+});
+const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+  const id = nextId++, msg = { id, method, params };
+  if (sessionId) msg.sessionId = sessionId;
+  pending.set(id, { resolve, reject });
+  toChrome.write(JSON.stringify(msg) + '\0');
+  setTimeout(() => { if (pending.has(id)) { pending.delete(id); reject(new Error(`timeout ${method}`)); } }, 30000);
+});
+let sid;
+const evaluate = async (expression) => {
+  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sid);
+  if (r.exceptionDetails) throw new Error('eval: ' + JSON.stringify(r.exceptionDetails).slice(0, 500));
+  return r.result.value;
+};
+const until = async (expr, ms = 6000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try { const v = await evaluate(expr); if (v) return v; } catch (e) { /* page changing */ }
+    await sleep(80);
+  }
+  return false;
+};
+const untilNode = async (fn, ms = 6000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try { if (fn()) return true; } catch (e) { /* file being written */ }
+    await sleep(100);
+  }
+  return false;
+};
+// ---------- real input ----------
+// A palette row is scrolled into view first (never the canvas: it pans by itself).
+const pos = async (expr) => {
+  const p = await evaluate(`(() => { const e = ${expr}; if (!e) return null; if (e.closest('.in-left')) e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  if (!p) throw new Error(`nothing on the page for: ${expr.slice(0, 160)}`);
+  return p;
+};
+const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...extra }, sid);
+async function click(p, times = 1, modifiers = 0) {
+  await mouse('mouseMoved', p.x, p.y, { button: 'none', buttons: 0 });
+  for (let n = 1; n <= times; n++) {
+    await mouse('mousePressed', p.x, p.y, { clickCount: n, modifiers });
+    await mouse('mouseReleased', p.x, p.y, { clickCount: n, modifiers });
+  }
+}
+async function drag(from, to, steps = 10) {
+  await mouse('mouseMoved', from.x, from.y, { button: 'none', buttons: 0 });
+  await mouse('mousePressed', from.x, from.y);
+  for (let k = 1; k <= steps; k++) await mouse('mouseMoved', from.x + ((to.x - from.x) * k) / steps, from.y + ((to.y - from.y) * k) / steps);
+  await mouse('mouseReleased', to.x, to.y);
+}
+const KEYS = { Enter: 13, Backspace: 8, Delete: 46, Escape: 27, ArrowDown: 40, ArrowUp: 38 };
+async function press(key, { meta = false, shift = false, ctrl = false } = {}) {
+  const modifiers = (ctrl ? 2 : 0) | (meta ? 4 : 0) | (shift ? 8 : 0);
+  const named = KEYS[key] !== undefined;
+  const code = named ? key : `Key${key.toUpperCase()}`;
+  const vk = named ? KEYS[key] : key.toUpperCase().charCodeAt(0);
+  const text = key === 'Enter' ? '\r' : undefined;
+  await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers, text }, sid);
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers }, sid);
+}
+const typeText = (text) => send('Input.insertText', { text }, sid);
+
+function finish(code) {
+  clearTimeout(guard);
+  try { chrome?.kill('SIGKILL'); } catch (e) { /* gone */ }
+  try { server?.kill('SIGTERM'); } catch (e) { /* gone */ }
+  setTimeout(() => { fs.rmSync(tmp, { recursive: true, force: true }); process.exit(code); }, 300);
+}
+
+const dotQ = (node, dir, port) => `document.querySelector('.in-dot[data-node="${node}"][data-dir="${dir}"][data-port="${port}"]')`;
+const boxQ = (node, field) => `document.querySelector('.in-box[data-node="${node}"][data-field="${field}"]')`;
+const nodeQ = (node) => `document.querySelector('.in-node[data-node="${node}"]:not(.in-edge)')`;
+const insideNow = () => evaluate('JSON.stringify(InsideView.inside())').then((t) => JSON.parse(t));
+const saved = (name, fn) => untilNode(() => fn(readPage(name)));
+// Part C's one-line hooks in builder.js (not in this branch): stepRan, and a refresh after undo / redo.
+const hooks = `(() => {
+  const s0 = window.stepRan; window.stepRan = (ev) => { s0(ev); if (window.InsideView) InsideView.stepRan(ev); };
+  for (const k of ['undo', 'redo']) { const f = window[k]; window[k] = () => { f(); if (window.InsideView && InsideView.isOpen()) InsideView.refresh(); }; }
+  window.__events = []; for (const n of ['open', 'close', 'select', 'changed', 'node-added', 'wire-added', 'wire-removed', 'snap', 'step', 'refused'])
+    document.addEventListener('inside:' + n, (e) => window.__events.push(n));
+  window.__closed = []; window.insideClosed = (id) => window.__closed.push(id);
+  return true; })()`;
+
+async function openBuilder(name) {
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+  sid = sessionId;
+  const errors = [];
+  listeners.push((m) => {
+    if (m.sessionId !== sessionId) return;
+    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+  });
+  for (const d of ['Page', 'Runtime']) await send(`${d}.enable`, {}, sid);
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true }, sid);
+  await send('Page.navigate', { url: `${BUILDER}/#${name}` }, sid);
+  await until(`document.readyState === 'complete' && window.state && state.page && state.name === ${JSON.stringify(name)} && !!state.app`, 10000);
+  await evaluate(hooks);
+  return errors;
+}
+
+try {
+  const errors = await openBuilder('wire-me');
+  // ---- open and close ----
+  yes('InsideView is there, closed', await evaluate(`!!window.InsideView && InsideView.isOpen() === null && document.getElementById('inside').hidden`));
+  await evaluate(`InsideView.open('look')`);
+  const frame = await evaluate(`(() => { const r = document.getElementById('inside').getBoundingClientRect(); const m = document.getElementById('main').getBoundingClientRect();
+    return { open: InsideView.isOpen(), body: document.body.classList.contains('inside-open'), covers: Math.abs(r.width - m.width) < 2 && Math.abs(r.height - m.height) < 2 && r.width > 0,
+      stage: getComputedStyle(document.querySelector('#main > section.center')).display, bg: getComputedStyle(document.querySelector('.in-canvas')).backgroundColor,
+      groups: [...document.querySelectorAll('.in-pgroup')].map((g) => g.dataset.group).join(','), title: document.querySelector('.in-left .in-coltitle').textContent,
+      find: document.querySelector('.in-find input').placeholder, right: !!document.querySelector('#inside > .in-right'), crumbs: document.querySelector('.in-crumbs').textContent,
+      edge: document.querySelector('.in-node.in-edge.left .in-title')?.textContent, edgeRight: document.querySelector('.in-node.in-edge.right .in-title')?.textContent,
+      legend: [...document.querySelectorAll('.in-legend .lg')].map((l) => l.textContent).join(','), hint: document.getElementById('sbMsg').textContent }; })()`);
+  yes('open: the inside covers the main area and the outside hides', frame.open === 'look' && frame.body && frame.covers && frame.stage === 'none', JSON.stringify(frame));
+  yes('...dark canvas #23272e', frame.bg === 'rgb(35, 39, 46)', frame.bg);
+  yes('...the palette has the catalog groups, its title and search', frame.groups === (await evaluate(`Inside.catalog.groups.map((g) => g.name).join(',')`)) && frame.title === 'Inside components' && frame.find === 'Find a component' && frame.right, frame.groups);
+  yes('...breadcrumb, edge boxes, legend and hint', frame.crumbs === 'Wire melookbutton' && frame.edge === 'This button' && frame.edgeRight === 'This button'
+    && frame.legend === 'event,text,number,yes/no,list,whole answer' && /Drag from a dot/.test(frame.hint), JSON.stringify(frame));
+  yes('...sends inside:open', await evaluate(`__events.includes('open')`));
+  await press('Escape');
+  yes('Esc closes, the outside shows again, insideClosed is called', await until(`InsideView.isOpen() === null && !document.body.classList.contains('inside-open') && getComputedStyle(document.querySelector('#main > section.center')).display !== 'none' && __closed[0] === 'look'`));
+  await evaluate(`InsideView.open('look')`);
+
+  // ---- adding from the palette ----
+  await click(await pos(`document.querySelector('.in-pitem[data-kind="request"]')`), 2);
+  yes('a double-click on a palette row adds that component', await until(`InsideView.inside().nodes.length === 1 && InsideView.inside().nodes[0].kind === 'request' && !!${nodeQ('n1')}`));
+  yes('...and it is saved in the page file', await saved('wire-me', (p) => p.components[1].inside && p.components[1].inside.nodes.length === 1));
+  const view = await evaluate(`(() => { const r = document.querySelector('.in-canvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+  const drop = { x: view.x + view.w * 0.62, y: view.y + view.h * 0.62 };
+  await drag(await pos(`document.querySelector('.in-pitem[data-kind="open"]')`), drop, 12);
+  const opened = await until(`(() => { const n = InsideView.inside().nodes.find((x) => x.kind === 'open'); if (!n) return null;
+    const r = ${nodeQ('n2')}.getBoundingClientRect(); return { id: n.id, left: r.left, top: r.top }; })()`);
+  yes('dragging a palette row onto the canvas adds it where it is dropped', opened && opened.id === 'n2' && Math.abs(opened.left - (drop.x - 20)) < 4 && Math.abs(opened.top - (drop.y - 16)) < 4, JSON.stringify({ opened, drop }));
+
+  // ---- wires ----
+  // From the button's "clicked" to the call's "run", released 14 px off the dot: it snaps.
+  const runDot = await pos(dotQ('n1', 'in', 'run'));
+  await drag(await pos(dotQ('@self', 'out', 'clicked')), { x: runDot.x - 10, y: runDot.y + 10 });
+  yes('dragging from an output dot to an input wires them, snapping from 14 px away', await until(`InsideView.inside().wires.some((w) => w.from[0] === '@self' && w.from[1] === 'clicked' && w.to[0] === 'n1' && w.to[1] === 'run')`),
+    JSON.stringify(await insideNow().then((g) => g.wires)));
+  yes('...the wire is drawn: an event, dashed violet', await evaluate(`(() => { const p = document.querySelector('path.in-wire[data-from="@self"][data-to="n1"]'); if (!p) return false;
+    const cs = getComputedStyle(p); return p.dataset.type === 'event' && cs.stroke === 'rgb(179, 146, 255)' && cs.strokeDasharray.replace(/px/g, '') === '6, 5' && p.getAttribute('d').startsWith('M'); })()`));
+  yes('...and the compiled click runs the call, saved to disk', await saved('wire-me', (p) => Array.isArray(p.components[1].onClick) && p.components[1].onClick[0].do === 'request' && p.components[1].onClick[0].node === 'n1'));
+  // An event into the call's Address: refused, with the model's words.
+  const n = (await insideNow()).wires.length;
+  await drag(await pos(dotQ('@self', 'out', 'clicked')), await pos(boxQ('n1', 'url')));
+  yes('a wrong type is refused: the event does not go into a field, and the reason shows', await until(`InsideView.inside().wires.length === ${n} && /only go into "run"/.test(document.querySelector('.in-msg').textContent) && __events.includes('refused')`),
+    await evaluate(`document.querySelector('.in-msg').textContent`));
+  // A part of the page, then its value into the address, at the end of what is typed there.
+  await click(await pos(`document.querySelector('.in-pitem[data-kind="ref"]')`), 2);
+  const refId = await until(`(() => { const n = InsideView.inside().nodes.find((x) => x.kind === 'ref'); return n && n.id; })()`);
+  await evaluate(`(() => { const s = ${nodeQ(refId)}.querySelector('select'); s.value = 'alias'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  await until(`InsideView.inside().nodes.find((x) => x.id === ${JSON.stringify(refId)}).props.target === 'alias'`);
+  await evaluate(`(() => { const g = InsideView.inside(); InsideView.apply(Inside.setField(g, 'n1', 'url', '/practice/api/people/')); return true; })()`);
+  // Move it to the left of the call by its header: one undo step, saved.
+  const before = await evaluate(`(() => { const n = InsideView.inside().nodes.find((x) => x.id === ${JSON.stringify(refId)}); return { x: n.x, y: n.y, undo: state.undo.length }; })()`);
+  const head = await evaluate(`(() => { const r = ${nodeQ(refId)}.querySelector('.in-head').getBoundingClientRect(); return { x: r.left + 30, y: r.top + r.height / 2 }; })()`);
+  const n1Left = await evaluate(`${nodeQ('n1')}.getBoundingClientRect().left`);
+  await drag(head, { x: n1Left - 260, y: head.y + 180 }, 14);
+  const after = await until(`(() => { const n = InsideView.inside().nodes.find((x) => x.id === ${JSON.stringify(refId)}); return n.x !== ${before.x} && { x: n.x, y: n.y, undo: state.undo.length }; })()`);
+  yes('dragging a header moves the node, in one undo step', after && Math.abs(after.y - before.y - 180) <= 1 && after.undo === before.undo + 1, JSON.stringify({ before, after }));
+  const urlBox = await evaluate(`(() => { const r = ${boxQ('n1', 'url')}.getBoundingClientRect(); return { x: r.right - 40, y: r.top + r.height / 2 }; })()`);
+  await drag(await pos(dotQ(refId, 'out', 'value')), urlBox);
+  const wired = await until(`(() => { const n = InsideView.inside().nodes.find((x) => x.id === 'n1'); return /^\\/practice\\/api\\/people\\/\\{\\{wire:w\\d+\\}\\}$/.test(n.props.url) && n.props.url; })()`);
+  yes('a value dropped on a text field goes in as a hole at the end of the text', !!wired, wired || JSON.stringify((await insideNow()).nodes[0].props));
+  yes('...the hole shows as a pill holding the value now', await until(`(() => { const p = ${boxQ('n1', 'url')}.querySelector('.in-hole'); return p && p.textContent === 'samr' && p.classList.contains('t-text'); })()`),
+    await evaluate(`${boxQ('n1', 'url')}.innerHTML.slice(0, 300)`));
+  yes('...and the compiled call reads the part, saved to disk', await saved('wire-me', (p) => p.components[1].onClick[0].url === '/practice/api/people/{{alias}}'), JSON.stringify(readPage('wire-me').components[1].onClick));
+
+  // ---- removing ----
+  const wireMid = async (sel) => evaluate(`(() => { const p = document.querySelector(${JSON.stringify(sel)}); const L = p.getTotalLength(); const a = p.getPointAtLength(L / 2); const m = p.getScreenCTM();
+    return { x: a.x * m.a + a.y * m.c + m.e, y: a.x * m.b + a.y * m.d + m.f }; })()`);
+  await click(await wireMid(`path.in-wire[data-from="${refId}"]`));
+  yes('clicking a wire selects it', await until(`InsideView.selection().wire !== null && document.querySelector('path.in-wire.is-selected')?.dataset.from === ${JSON.stringify(refId)}`));
+  await press('Backspace');
+  yes('Backspace removes the selected wire and its hole', await until(`!InsideView.inside().wires.some((w) => w.from[0] === ${JSON.stringify(refId)}) && InsideView.inside().nodes[0].props.url === '/practice/api/people/' && __events.includes('wire-removed')`));
+  yes('...the part outside is untouched (the builder did not get the key)', await evaluate(`state.page.components.length === 3`));
+  await click(await pos(`${nodeQ('n2')}.querySelector('.in-head')`));
+  yes('clicking a header selects the node', await until(`InsideView.selection().nodes.join() === 'n2' && ${nodeQ('n2')}.classList.contains('is-selected')`));
+  await press('Delete');
+  yes('Delete removes the selected node', await until(`!InsideView.inside().nodes.some((x) => x.id === 'n2') && !${nodeQ('n2')}`));
+  yes('no errors on the page so far', errors.length === 0, errors.slice(0, 3).join(' | '));
+} catch (e) {
+  fails++;
+  console.log('ERROR', e.stack || e);
+}
+console.log(`--- ${count - fails}/${count} passed`);
+finish(fails ? 1 : 0);
