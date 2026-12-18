@@ -1,0 +1,8 @@
+# Yours, not the project's: your pages (and deleted ones), your exports, your libraries.
+/pages/
+/dist/
+/libs/
+
+node_modules/
+.DS_Store
+*.tmp-*

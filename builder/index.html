@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="banana-builder" content="1">
+  <title>Banana Studio</title>
+  <link rel="icon" type="image/svg+xml" href="/builder/banana.svg">
+  <link rel="stylesheet" href="/builder/builder.css">
+</head>
+<body>
+  <header class="toolbar">
+    <span class="brand"><img class="logo" src="/builder/banana.svg" alt=""> Banana Studio</span>
+    <span class="sep"></span>
+    <button id="newPage" title="Make a new page">New</button>
+    <span class="group">
+      <button id="undo" class="icon" title="Undo (⌘Z)" disabled>↶</button>
+      <button id="redo" class="icon" title="Redo (⌘⇧Z)" disabled>↷</button>
+    </span>
+    <span class="sep"></span>
+    <span class="seg">
+      <button id="modeDesign" class="on" title="Drag, move and resize components">Design</button>
+      <button id="modeRun" title="Use the page: type, click, make real calls">Run</button>
+    </span>
+    <label class="check"><input type="checkbox" id="showGrid" checked> Grid</label>
+    <label class="check" title="A thin outline of the page with a line through its middle each way. A line lights up when the selected part is centered on it."><input type="checkbox" id="showGuides" checked> Guides</label>
+    <label class="check" title="Wires show what goes where: blue brings a value into a part, orange is a step putting something into a part, purple dashes run another button. In Run mode a wire lights up while its step runs.">Wires
+      <select id="wiresMode"><option value="off">Off</option><option value="selected">Selected part</option><option value="all">All</option></select></label>
+    <span class="grow"></span>
+    <a id="bridge" class="pill off" href="/bridge/banana-bridge.user.js" target="_blank" rel="noopener">Bridge: checking...</a>
+    <button id="export" class="primary" title="Write dist/&lt;page&gt;.user.js" disabled>Export</button>
+  </header>
+
+  <main id="main">
+    <nav class="left">
+      <section class="pages">
+        <div class="title">Pages</div>
+        <ul id="pageList"></ul>
+      </section>
+      <div class="splitter h" data-split="pages" title="Drag to resize. Double-click to reset."></div>
+      <section class="components">
+        <div class="title">Components <span class="dim">drag onto the page</span></div>
+        <div class="search"><input id="paletteSearch" type="search" placeholder="Find a component" spellcheck="false" autocomplete="off"></div>
+        <div id="palette" class="palette"></div>
+      </section>
+    </nav>
+    <div class="splitter v" data-split="left" title="Drag to resize. Double-click to reset."></div>
+
+    <section class="center">
+      <div class="title"><span id="previewTitle" class="strong" title="The page's settings">No page</span><span id="previewUrl" class="dim"></span><span class="grow"></span><span id="wireLegend" class="wire-legend" hidden><i class="in"></i>value in<i class="out"></i>puts into<i class="run"></i>runs</span><span id="coords" class="dim mono"></span></div>
+      <div id="siteBar" class="sitebar" hidden></div>
+      <div id="banner" class="banner" hidden></div>
+      <div id="stageScroll" class="stage-scroll">
+        <div id="stage" class="stage">
+          <div id="stageHost"></div>
+          <div id="guides" class="guides" hidden><div class="frame"></div><div class="vline"></div><div class="hline"></div><span class="size"></span></div>
+          <div id="overlay" class="overlay"></div>
+          <div id="wires" class="wires" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="splitter v" data-split="right" title="Drag to resize. Double-click to reset."></div>
+    <aside class="side">
+      <div class="tabs">
+        <button data-tab="props" class="on">Settings</button>
+        <button data-tab="json">JSON</button>
+        <button data-tab="export">Export</button>
+        <button data-tab="help">Help</button>
+      </div>
+      <div class="tab" data-tab="props">
+        <div id="props" class="props"></div>
+      </div>
+      <div class="tab" data-tab="json" hidden>
+        <textarea id="editor" spellcheck="false" placeholder="Pick a page on the left"></textarea>
+        <div id="problems" class="problems"></div>
+      </div>
+      <div class="tab" data-tab="export" hidden>
+        <div class="info">Export writes the page as one userscript in <code>dist/</code>. Each export raises the page's version, so Tampermonkey sees it as an update.</div>
+        <div class="row">
+          <button id="export2" class="primary" disabled>Export</button>
+          <button id="copyScript" disabled>Copy script</button>
+          <a id="openScript" class="button" target="_blank" rel="noopener" hidden>Install in Tampermonkey</a>
+          <a id="openPage" class="button" target="_blank" rel="noopener" hidden>Open the page</a>
+        </div>
+        <pre id="exportResult" class="result"></pre>
+      </div>
+      <div class="tab" data-tab="help" hidden>
+        <div class="info" id="helpText"></div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="newDialog" class="modal" hidden>
+    <form id="newForm" class="card" autocomplete="off">
+      <h2>New page</h2>
+      <label class="f2"><span>Name</span><input id="newName" placeholder="my-tool" spellcheck="false"></label>
+      <div class="kinds">
+        <label class="kind"><input type="radio" name="kind" value="page" checked><span><b>A page of its own</b>It gets its own address on a site, like example.com/banana/my-tool.</span></label>
+        <label class="kind"><input type="radio" name="kind" value="site"><span><b>On an existing site</b>Your parts go onto a site's real pages: in the page, or floating over it.</span></label>
+      </div>
+      <label class="f2" id="newSiteRow" hidden><span>A page of that site</span><input id="newSite" placeholder="https://example.com/people/mchen" spellcheck="false"></label>
+      <div id="newErr" class="err"></div>
+      <div class="row end"><button type="button" id="newCancel">Cancel</button><button type="submit" class="primary" id="newMake">Make it</button></div>
+    </form>
+  </div>
+
+  <div id="recDialog" class="modal" hidden>
+    <div class="card wide">
+      <h2>A call from a Kiro Recorder recording</h2>
+      <div class="hint">Pick a recording (Kiro Recorder saves them in Downloads, in kiro-recordings), then the call to use. Its address, headers and body become this step, and its recorded answer shows under the step, so you can wire its fields right away.</div>
+      <label class="f2"><span>Recording</span><input type="file" id="recFile" accept=".json,application/json"></label>
+      <input id="recSearch" class="search-in" type="search" placeholder="Find a call (address or method)" spellcheck="false">
+      <div id="recList" class="reclist"></div>
+      <div class="row end"><button type="button" id="recClose">Close</button></div>
+    </div>
+  </div>
+
+  <footer class="statusbar">
+    <span id="sbPages">PAGES: 0</span>
+    <span id="sbPage">NO PAGE</span>
+    <span id="sbMode">DESIGN</span>
+    <span id="sbState">-</span>
+    <span id="sbProblems" class="clickable"></span>
+    <span class="grow" id="sbMsg"></span>
+    <span id="sbBridge">BRIDGE: ?</span>
+  </footer>
+
+  <script src="/runtime/banana.js"></script>
+  <script src="/builder/builder.js"></script>
+</body>
+</html>
