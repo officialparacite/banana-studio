@@ -816,10 +816,16 @@
   function freeSpot() {
     const v = S.view;
     const r = S.el.view.getBoundingClientRect();
-    const x = (r.width * 0.45 - v.x) / v.z;
-    let y = (r.height * 0.3 - v.y) / v.z;
-    const g = graph();
-    while (g.nodes.some((n) => Math.abs(n.x - x) < 40 && Math.abs(n.y - y) < 40)) y += 48;
+    let x = (r.width * 0.45 - v.x) / v.z;
+    const y = (r.height * 0.3 - v.y) / v.z;
+    // Never on top of a component that is there: to the right of it, by its real size on screen.
+    const W = 280, H = 120, GAP = 40;
+    const taken = graph().nodes.map((n) => { const e = S.nodeEls && S.nodeEls.get(n.id); return { x: n.x, y: n.y, w: e ? e.offsetWidth : W, h: e ? e.offsetHeight : H }; });
+    for (let tries = 0; tries < 60; tries++) {
+      const hit = taken.find((b) => x < b.x + b.w + GAP && x + W + GAP > b.x && y < b.y + b.h + GAP && y + H + GAP > b.y);
+      if (!hit) break;
+      x = hit.x + hit.w + GAP;
+    }
     return { x, y };
   }
   function addAt(kind, at, after) {
@@ -833,6 +839,12 @@
     });
     if (!ok) return null;
     selectNode(id);
+    // One added from the list is shown whole: the canvas moves over when it landed past its right side.
+    const e = !at && S.nodeEls ? S.nodeEls.get(id) : null;
+    if (e) {
+      const over = e.getBoundingClientRect().right + 200 - S.el.view.getBoundingClientRect().right;
+      if (over > 0) { S.view.x -= over; applyView(); }
+    }
     emit('inside:node-added', { node: id });
     return id;
   }

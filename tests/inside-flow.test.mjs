@@ -175,6 +175,7 @@ async function openBuilder(name) {
   await send('Page.navigate', { url: `${BUILDER}/#${name}` }, sid);
   await until(`document.readyState === 'complete' && typeof state !== 'undefined' && state.page && state.name === ${JSON.stringify(name)} && !!state.app`, 10000);
   await evaluate(watch);
+  await evaluate(`window.STAGE = document.getElementById('stageHost').shadowRoot || document.getElementById('stageHost'), true`);
   return errors;
 }
 
@@ -192,9 +193,104 @@ try {
       tabs: [...document.querySelectorAll('.in-right .ip-tab')].map((t) => t.textContent).join('|'), stage: getComputedStyle(document.querySelector('#main > section.center')).display,
       bg: getComputedStyle(document.querySelector('.in-canvas')).backgroundColor, edge: document.querySelector('.in-node.in-edge .in-head')?.textContent, win: [innerWidth, innerHeight],
       top: rc('header') || rc('.topbar'), status: rc('#statusbar') || rc('footer') }; })()`);
-  console.log(JSON.stringify(frame));
+  yes('the inside covers the main area: palette, dark canvas, and the panel in its column with Details | Help', frame.inside.w === frame.main.w && frame.inside.h === frame.main.h && frame.stage === 'none'
+    && frame.left.w > 150 && frame.canvas.w > 600 && frame.right.w >= 300 && frame.right.h === frame.main.h && !!frame.panel && frame.panel.h > 400 && frame.tabs === 'Details|Help'
+    && frame.bg === 'rgb(35, 39, 46)' && frame.edge === 'This button', JSON.stringify(frame));
   await shot('02-inside-open');
-  console.log('errors', JSON.stringify(errors));
+
+  // ---- Call an API from the palette, wired from the click ----
+  await click(await pos(`document.querySelector('.in-pitem[data-kind="request"]')`), 2);
+  yes('a double-click on Call an API in the palette adds it to the canvas', await until(`InsideView.inside().nodes.length === 1 && !!${nodeQ('n1')}`), await evaluate(`JSON.stringify(InsideView.inside().nodes)`));
+  await sleep(500); // its pop-in
+  yes('...placed with left and top, at full size once its pop-in is over', await until(`(() => { const n = ${nodeQ('n1')}; const t = getComputedStyle(n).transform; return n.style.left !== '' && (t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)'); })()`),
+    await evaluate(`getComputedStyle(${nodeQ('n1')}).transform`));
+  await drag(await pos(dotQ('@self', 'out', 'clicked')), await pos(dotQ('n1', 'in', 'run')));
+  yes('a drag from "clicked" to its "run" makes a violet event wire', await until(`InsideView.inside().wires.some((w) => w.from.join() === '@self,clicked' && w.to.join() === 'n1,run')
+    && document.querySelector('path.in-wire[data-from="@self"][data-to="n1"]')?.dataset.type === 'event'`), await evaluate(`JSON.stringify(InsideView.inside().wires)`));
+  await click(await pos(`${nodeQ('n1')}.querySelector('.in-head')`));
+  yes('a click on the component shows it in the panel, with Test this call', await until(`document.querySelector('.in-right .ip-title')?.textContent === 'Call an API' && !!document.querySelector('.in-right .ip-testbtn')`),
+    await evaluate(`document.querySelector('.in-right .ip-title')?.textContent`));
+  await click(await pos(`${boxQ('n1', 'url')}.querySelector('.in-edit')`));
+  await typeText('/practice/api/people/mchenx');
+  await press('Backspace');
+  yes('an address typed in its box on the component is the node\'s (Backspace there deletes a letter, not the component)', await until(`InsideView.inside().nodes.length === 1 && InsideView.inside().nodes[0].props.url === '/practice/api/people/mchen'`),
+    await evaluate(`JSON.stringify(InsideView.inside().nodes.map((n) => n.props))`));
+  // Keys in a panel box stay in the box.
+  await click(await pos(`document.querySelector('.in-right textarea.ip-note')`));
+  await typeText('Looks someone upp');
+  await press('Backspace');
+  await press('Delete');
+  yes('typing in a box of the panel changes that field only: Backspace and Delete there remove no component', await until(`InsideView.inside().nodes.length === 1 && InsideView.inside().nodes[0].props.note === 'Looks someone up'`),
+    await evaluate(`JSON.stringify(InsideView.inside().nodes.map((n) => n.props))`));
+  yes('...and the box keeps the caret while the canvas redraws', await evaluate(`document.activeElement?.classList.contains('ip-note') === true`), await evaluate(`document.activeElement?.className`));
+  await press('Escape');
+  yes('Esc in a box of the panel stays inside', await evaluate(`InsideView.isOpen() === 'look' && InsideView.inside().nodes.length === 1`));
+  await click(await pos(`${nodeQ('n1')}.querySelector('.in-head')`));
+  await shot('03-call-wired');
+
+  // ---- Test this call: the answer's fields become rows ----
+  await click(await pos(`document.querySelector('.in-right .ip-testbtn')`));
+  yes('Test this call asks the practice site: a gray badge with a green dot', await until(`(document.querySelector('.in-right .ip-badge')?.textContent || '').startsWith('200')`, 8000), await evaluate(`document.querySelector('.in-right .ip-badge')?.textContent + ' / ' + document.querySelector('.in-right .ip-err')?.textContent`));
+  yes('...and the answer\'s fields are rows with dots on the component', await until(`!!${dotQ('n1', 'out', 'json.name')} && InsideView.tested('n1')?.json?.name === 'Maya Chen'`), await evaluate(`[...document.querySelectorAll('.in-dot[data-node="n1"][data-dir="out"]')].map((d) => d.dataset.port).join()`));
+  await shot('04-tested');
+
+  // ---- Put into a part, fed by a field of the answer ----
+  await click(await pos(`document.querySelector('.in-pitem[data-kind="set"]')`), 2);
+  yes('Put into a part is added beside the call, not on top of it, and whole on the canvas', await until(`(() => { if (InsideView.inside().nodes.length !== 2 || !${nodeQ('n2')}) return false; const a = ${nodeQ('n1')}.getBoundingClientRect(), b = ${nodeQ('n2')}.getBoundingClientRect();
+    const c = document.querySelector('.in-canvas').getBoundingClientRect();
+    return (b.left >= a.right || b.right <= a.left || b.top >= a.bottom || b.bottom <= a.top) && b.left >= c.left && b.right <= c.right; })()`), await evaluate(`JSON.stringify(InsideView.inside().nodes.map((n) => [n.id, n.x, n.y]))`));
+  await sleep(500);
+  await evaluate(`${dotQ('n1', 'out', 'json.name')}.scrollIntoView({ block: 'nearest' }), true`);
+  await drag(await pos(dotQ('n1', 'out', 'json.name')), await pos(boxQ('n2', 'value')), 14);
+  yes('a drag from the answer\'s name to its Value wires it (and runs it after the call)', await until(`InsideView.inside().wires.some((w) => w.from.join() === 'n1,json.name' && w.to.join() === 'n2,value')
+    && InsideView.inside().wires.some((w) => w.from.join() === 'n1,done' && w.to.join() === 'n2,run')`), await evaluate(`JSON.stringify(InsideView.inside().wires)`));
+  yes('...as a text wire, sky blue', await evaluate(`(() => { const p = document.querySelector('path.in-wire[data-from="n1"][data-to="n2"]:not([data-type="event"])'); return !!p && p.dataset.type === 'text' && getComputedStyle(p).stroke === 'rgb(108, 182, 255)'; })()`),
+    await evaluate(`[...document.querySelectorAll('path.in-wire')].map((p) => p.dataset.type + ' ' + getComputedStyle(p).stroke).join(' | ')`));
+  await click(await pos(`${nodeQ('n2')}.querySelector('.in-head')`));
+  await until(`document.querySelector('.in-right .ip-title')?.textContent === 'Put into a part'`);
+  await evaluate(`(() => { const s = ${boxQ('n2', 'target')}.querySelector('select'); s.value = 'name'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  yes('the label picked on the component is where it goes; the page has no problems', await until(`InsideView.inside().nodes[1].props.target === 'name' && Inside.problems(state.page).length === 0`), await evaluate(`JSON.stringify(Inside.problems(state.page))`));
+  yes('the wired value shows as a chip in its box, and the panel lists it under Last run', await until(`!!${boxQ('n2', 'value')}.querySelector('[data-hole]') && /Value/.test(document.querySelector('.in-right .ip-last, .in-right .ip-io')?.textContent || '')`),
+    await evaluate(`${boxQ('n2', 'value')}.innerHTML.slice(0, 200) + ' | ' + document.querySelector('.in-right .ip-body')?.textContent.slice(0, 200)`));
+  yes('it is saved in the page file, compiled to the click\'s steps', await saved('flow', (p) => { const b = p.components.find((c) => c.id === 'look'); return b.inside.nodes.length === 2 && b.onClick?.length === 2 && b.onClick[0].do === 'request' && b.onClick[1].do === 'set' && b.onClick[1].target === 'name'; }),
+    JSON.stringify(readPage('flow').components.find((c) => c.id === 'look').onClick));
+  await shot('05-two-wired');
+  const made = await evaluate(`JSON.stringify(window.__events)`);
+  yes('the canvas told the others: open, node-added, wire-added, snap, select, changed', ['open', 'node-added', 'wire-added', 'snap', 'select', 'changed'].every((n) => made.includes(`"${n}"`)), made.slice(0, 300));
+
+  // ---- back out ----
+  await click(await pos(`document.querySelector('.in-canvas .in-corner')`).then((p) => ({ x: p.x - 300, y: p.y - 200 })));
+  await press('Escape');
+  yes('Esc on the canvas goes back out: the stage is back and #inside is empty', await until(`InsideView.isOpen() === null && !document.body.classList.contains('inside-open') && document.getElementById('inside').children.length === 0
+    && getComputedStyle(document.querySelector('#main > section.center')).display !== 'none'`, 4000), await evaluate(`JSON.stringify([InsideView.isOpen(), document.body.className, document.getElementById('inside').children.length])`));
+  await sleep(500);
+  await click(await pos(`document.querySelector('#overlay .ov-box[data-id="look"]')`));
+  yes('outside, the Look tab\'s Go inside counts 2', await until(`document.querySelector('#props .go-inside .inside-count')?.textContent === '2' && !document.querySelector('#props .go-inside .inside-count').hidden`),
+    await evaluate(`document.querySelector('#props .go-inside')?.textContent`));
+  await shot('06-outside-badge');
+
+  // ---- Run: the click calls and fills the label ----
+  await click(await pos(`document.getElementById('modeRun')`));
+  await click(await pos(`STAGE.querySelector('[data-id="look"]')`));
+  yes('in Run, a click on the button shows the name in the label', await until(`STAGE.querySelector('[data-id="name"]')?.textContent.trim() === 'Maya Chen'`, 8000), await evaluate(`STAGE.querySelector('[data-id="name"]')?.textContent`));
+  await shot('07-run-outside');
+  // ---- inside while it runs: the node lights, motion's elements come and go ----
+  await evaluate(`InsideView.open('look'), true`);
+  await until(`InsideView.isOpen() === 'look' && !!${nodeQ('n1')}`);
+  await sleep(700);
+  await evaluate(`window.__fx = 0, window.__steps = [], true`);
+  await evaluate(`(() => { window.__lit = []; const n1 = ${nodeQ('n1')}; const see = () => { const n = ${nodeQ('n1')}; if (n) window.__lit.push(n.className + ' / ' + getComputedStyle(n).boxShadow); if (window.__lit.length < 80) requestAnimationFrame(see); }; see();
+    (STAGE.querySelector('[data-id="look"] button') || STAGE.querySelector('[data-id="look"]')).click(); return true; })()`);
+  yes('inside in Run, the click\'s steps reach the canvas, node by node', await until(`(window.__steps || []).join().includes('n1:start') && window.__steps.join().includes('n1:end:true') && window.__steps.join().includes('n2:end:true')`, 8000), await evaluate(`JSON.stringify(window.__steps)`));
+  await shot('08-run-inside');
+  const lit = await evaluate(`JSON.stringify([...new Set(window.__lit)])`);
+  console.log('lit', lit.slice(0, 900));
+  yes('...motion added its short-lived elements while it ran', await until(`window.__fx > 0`, 3000), String(await evaluate(`window.__fx`)));
+  yes('...and they are gone afterwards, with no style left on the nodes', await until(`document.querySelectorAll('.in-fx').length === 0 && [...document.querySelectorAll('.in-node')].every((n) => !n.style.boxShadow && !n.style.transform && !n.style.filter)`, 5000),
+    await evaluate(`JSON.stringify([document.querySelectorAll('.in-fx').length, [...document.querySelectorAll('.in-node')].map((n) => n.getAttribute('style'))])`));
+  await shot('09-run-after');
+  await click(await pos(`document.querySelector('.in-back')`));
+  yes('the back arrow goes out again', await until(`InsideView.isOpen() === null`));
   yes('nothing was thrown on the way', errors.length === 0, errors.join(' | ').slice(0, 400));
 } catch (e) {
   console.log(`ERROR ${e.stack || e.message}`);
