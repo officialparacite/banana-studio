@@ -473,7 +473,9 @@
     const I = model(), p = page();
     const s = section('Last run');
     s.classList.add('ip-last');
-    const values = typed.get(`${ownerId}:${node.id}`) || {};
+    // In Run the page's own values went in. Outside Run, the values typed for the test did.
+    const live = builder() && builder().mode === 'run';
+    const values = live ? {} : typed.get(`${ownerId}:${node.id}`) || {};
     const ins = el('div', 'ip-in');
     ins.append(el('div', 'ip-sub', 'Went in'));
     let count = 0;

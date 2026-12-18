@@ -199,6 +199,13 @@ try {
   const text = (sel) => evaluate(sid, `(${P(sel)} || { textContent: null }).textContent`);
   const lastApplied = () => evaluate(sid, `window.__applied[window.__applied.length - 1] || null`);
   const nodeIn = (ins, id) => ins.nodes.find((n) => n.id === id);
+  // PANEL_SHOTS=<folder> keeps pictures of the panel, for a look by eye.
+  const shot = async (name) => {
+    if (!process.env.PANEL_SHOTS) return;
+    const r = await send('Page.captureScreenshot', { format: 'png', clip: { x: 1160, y: 50, width: 340, height: 920, scale: 1 } }, sid);
+    fs.mkdirSync(process.env.PANEL_SHOTS, { recursive: true });
+    fs.writeFileSync(path.join(process.env.PANEL_SHOTS, `panel-${name}.png`), Buffer.from(r.data, 'base64'));
+  };
 
   // ---- without the canvas ----
   const alone = await evaluate(sid, `(() => { const box = document.createElement('div'); box.id = 'inside'; box.innerHTML = '<div class="in-right"></div>'; document.getElementById('main').append(box);
@@ -216,7 +223,10 @@ try {
   const wanted = Inside.problems(testPage).filter((p) => p.part === 'button1');
   const shownProblems = await evaluate(sid, `[...${R}.querySelectorAll('.ip-problem')].map((b) => b.textContent)`);
   yes('...its problems, as the model words them', wanted.length >= 2 && JSON.stringify(shownProblems) === JSON.stringify(wanted.map((p) => p.text)), JSON.stringify(shownProblems));
+  const fits = await evaluate(sid, `[...${R}.querySelectorAll('.ip-problem')].every((b) => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= ${R}.getBoundingClientRect().right)`);
+  yes('...each whole sentence readable inside the panel (long ones wrap)', fits);
   yes('...and a short how-to list', await evaluate(sid, `${R}.querySelectorAll('.ip-how li').length`) >= 4);
+  await shot('nothing-selected');
   await click(sid, P('.ip-problem[data-node="n3"]'));
   yes('a click on a problem selects its node, and the panel shows it', await evaluate(sid, `InsideView.selection().nodes.join()`) === 'n3' && await text('.ip-title') === 'Open a link', await text('.ip-title'));
 
@@ -253,11 +263,20 @@ try {
 
   // ---- Test this call ----
   yes('an empty wired value gets a small box for a test value', await evaluate(sid, `${R}.querySelectorAll('.ip-test .ip-testvalue').length`) === 1 && await evaluate(sid, `${P('.ip-test .ip-testvalue')}.dataset.testValue`) === 'alias');
+  // ---- a call that fails ----
   await click(sid, P('.ip-test .ip-testvalue'));
+  await typeText(sid, 'nobody-here');
+  await click(sid, P('.ip-testbtn'));
+  await until(sid, `(${P('.ip-badge')} || { textContent: '' }).textContent.startsWith('404')`);
+  const badLook = await evaluate(sid, `(() => { const b = ${P('.ip-badge')}; const d = b.querySelector('.ip-dot'); return { text: b.textContent, bad: d.classList.contains('bad'), dot: getComputedStyle(d).backgroundColor, ok: state.tests.get('inside:button1:n1').ok }; })()`);
+  yes('a call that fails shows the red dot', /^404 · \d+ ms$/.test(badLook.text) && badLook.bad && badLook.dot === 'rgb(255, 107, 107)' && badLook.ok === false, JSON.stringify(badLook));
+
+  // ---- a call that works ----
+  await evaluate(sid, `(() => { const i = ${P('.ip-test .ip-testvalue')}; i.focus(); i.select(); })()`);
   await typeText(sid, 'mchen');
   yes('...and the line under it shows what will be sent', await text('.ip-sends') === 'GET /practice/api/people/mchen', await text('.ip-sends'));
   await click(sid, P('.ip-testbtn'));
-  await until(sid, `!!${P('.ip-badge')}`);
+  await until(sid, `(${P('.ip-badge')} || { textContent: '' }).textContent.startsWith('200')`);
   const stored = await evaluate(sid, `(() => { const t = state.tests.get('inside:button1:n1'); return t ? { status: t.status, ok: t.ok, ms: typeof t.ms, alias: t.json && t.json.alias, name: t.json && t.json.name, text: typeof t.text } : null; })()`);
   yes('Test this call asks the practice site and stores the answer through setTested', stored && stored.status === 200 && stored.ok === true && stored.ms === 'number' && stored.name === 'Maya Chen' && stored.text === 'string', JSON.stringify(stored));
   const badgeLook = await evaluate(sid, `(() => { const b = ${P('.ip-badge')}; const d = b.querySelector('.ip-dot'); return { text: b.textContent, dot: getComputedStyle(d).backgroundColor, bg: getComputedStyle(b).backgroundColor, color: getComputedStyle(b).color }; })()`);
@@ -268,13 +287,23 @@ try {
   const lastOut = await text('.ip-last .ip-io[data-output="json.name"] .ip-value');
   yes('Last run shows what went in (the filled address) and what came out (the wired output with its value)', lastIn === '/practice/api/people/mchen' && lastOut === 'Maya Chen', `${lastIn} -> ${lastOut}`);
 
-  // ---- a call that fails ----
-  await evaluate(sid, `(() => { const i = ${P('.ip-test .ip-testvalue')}; i.focus(); i.select(); })()`);
-  await typeText(sid, 'nobody-here');
-  await click(sid, P('.ip-testbtn'));
-  await until(sid, `(${P('.ip-badge')} || { textContent: '' }).textContent.startsWith('404')`);
-  const badLook = await evaluate(sid, `(() => { const b = ${P('.ip-badge')}; const d = b.querySelector('.ip-dot'); return { text: b.textContent, bad: d.classList.contains('bad'), dot: getComputedStyle(d).backgroundColor, ok: state.tests.get('inside:button1:n1').ok }; })()`);
-  yes('a call that fails shows the red dot', /^404 · \d+ ms$/.test(badLook.text) && badLook.bad && badLook.dot === 'rgb(255, 107, 107)' && badLook.ok === false, JSON.stringify(badLook));
+  // ---- Last run, in Run mode: what the page itself holds wins over the test ----
+  // (The stand-in doesn't mount the page again after an edit, so the answer's own name goes back to what the mounted page uses.)
+  await evaluate(sid, `(() => { const i = ${P('.ip-more input[data-field="as"]')}; i.focus(); i.select(); document.execCommand('delete'); })()`);
+  got = await lastApplied();
+  yes('emptying a box takes the field out', got.key === 'field:n1:as' && !('as' in nodeIn(got.inside, 'n1').props), JSON.stringify(nodeIn(got.inside, 'n1').props));
+  await evaluate(sid, `document.getElementById('modeRun').click()`);
+  await until(sid, `state.mode === 'run' && !!state.app && !!document.getElementById('stageHost').shadowRoot.querySelector('[data-id="button1"]')`);
+  await evaluate(sid, `(state.app.set('alias', 'samr'), document.getElementById('stageHost').shadowRoot.querySelector('[data-id="button1"]').click(), true)`);
+  const ran = await until(sid, `(() => { const v = state.app.vars().button1_n1; return v && v.json && v.json.name; })()`);
+  await evaluate(sid, `document.getElementById('inside').dispatchEvent(new CustomEvent('inside:step', { bubbles: true, detail: { node: 'n1', phase: 'end', ok: true } }))`);
+  const runIn = await text('.ip-last .ip-io[data-input="url"] .ip-value');
+  const runOut = await text('.ip-last .ip-io[data-output="json.name"] .ip-value');
+  yes('in Run, Last run follows the page: a finished step redraws it with the value the page holds', ran === 'Sam Rivera' && runIn === '/practice/api/people/samr' && runOut === 'Sam Rivera', `${ran}: ${runIn} -> ${runOut}`);
+  await evaluate(sid, `document.getElementById('modeDesign').click()`);
+  await until(sid, `state.mode === 'design' && !!state.app`);
+  await evaluate(sid, `InsidePanel.draw()`);
+  await shot('node');
 
   // ---- Script: the code box ----
   await evaluate(sid, `InsideView.select('n4')`);
@@ -286,7 +315,8 @@ try {
   // ---- a wire ----
   await evaluate(sid, `__selectWire('w4')`);
   const wireLook = { from: await text('.ip-from .ip-value'), carries: await text('.ip-carries .ip-value'), to: await text('.ip-to .ip-value') };
-  yes('a selected wire says where it comes from, what it carries and where it goes', wireLook.from === 'Call an API · json.name' && wireLook.to === 'Put into a part · Value' && wireLook.carries.length > 0, JSON.stringify(wireLook));
+  yes('a selected wire says where it comes from, what it carries and where it goes', wireLook.from === 'Call an API · json.name' && wireLook.to === 'Put into a part · Value' && wireLook.carries === 'Maya Chen' && await text('.ip-tag') === 'Text', JSON.stringify(wireLook));
+  await shot('wire');
   await click(sid, P('.ip-remove'));
   got = await lastApplied();
   yes('Remove wire takes the wire and its hole out', got.key === 'unwire:w4' && !got.inside.wires.some((w) => w.id === 'w4') && !String(nodeIn(got.inside, 'n2').props.value || '').includes('w4') && await evaluate(sid, `InsideView.selection().wire`) === null, JSON.stringify(nodeIn(got.inside, 'n2').props));
@@ -296,6 +326,7 @@ try {
   const help = await evaluate(sid, `({ types: [...${R}.querySelectorAll('.ip-color')].map((e) => e.dataset.type + '=' + e.querySelector('.ip-label').textContent + '=' + e.querySelector('.ip-swatch').style.color).join(';'), keys: [...${R}.querySelectorAll('.ip-key kbd')].map((k) => k.textContent).join('|') })`);
   yes('Help lists the six wire colors with their names', help.types === 'event=Event=rgb(179, 146, 255);text=Text=rgb(108, 182, 255);number=Number=rgb(255, 181, 71);yesno=Yes / no=rgb(126, 231, 135);list=List=rgb(223, 233, 226);any=Whole answer / any=rgb(201, 209, 217)', help.types);
   yes('...and the keys, with Ctrl', help.keys.includes('Ctrl Z') && help.keys.includes('Ctrl Shift Z') && help.keys.includes('Delete') && help.keys.includes('Esc'), help.keys);
+  await shot('help');
   await click(sid, P('.ip-tab[data-tab="details"]'));
 
   // ---- closing ----

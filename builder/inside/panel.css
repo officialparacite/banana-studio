@@ -49,7 +49,7 @@
 .ip-value { overflow-wrap: anywhere; min-width: 0; }
 .ip-io .ip-value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 .ip-type { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; align-self: center; }
-.ip-problem { display: block; width: 100%; text-align: left; background: #2b2224; color: #ffd0d0; border: 1px solid #5a3438; border-radius: 6px; padding: 6px 8px; margin: 0 0 6px; font: inherit; cursor: pointer; }
+.ip-problem { display: block; width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; height: auto; line-height: 1.4; background: #2b2224; color: #ffd0d0; border: 1px solid #5a3438; border-radius: 6px; padding: 6px 8px; margin: 0 0 6px; font: inherit; cursor: pointer; }
 .ip-problem:hover { border-color: #ff8f8f; }
 .ip-how { margin: 0; padding-left: 18px; color: #c9d1d9; }
 .ip-how li { margin: 3px 0; }
