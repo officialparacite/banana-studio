@@ -224,6 +224,10 @@ try {
   yes('open with no rectangle is a short fade, without a zoom', fading.every((f) => f.m.none) && fading.some((f) => f.o > 0 && f.o < 1) && fading[fading.length - 1].o === 1 && fading.filter((f) => f.o < 1).every((f) => f.t < 260),
     `opacities ${fading.slice(0, 6).map((f) => round(f.o)).join(' ')}`);
 
+  const late = await run(`T.root().hidden = true; T.send('inside:open', { owner: 'b1', fromRect: ${JSON.stringify(FROM)} }); T.root().hidden = false;
+    const frames = await T.frames(500, () => ({ a: T.matrix(T.root()).a })); return { frames, style: T.root().style.transform };`);
+  yes('open still zooms when the event comes just before the canvas is shown', late.frames[0].a < 0.5 && late.frames[late.frames.length - 1].a === 1 && late.style === '', `first frame ${round(late.frames[0].a)}, style "${late.style}"`);
+
   // ---- 4. close: a sheet shrinks back to the rectangle (the canvas empties #inside itself) ----
   await run(`T.send('inside:open', { owner: 'b1', fromRect: ${JSON.stringify(FROM)} }); await new Promise((r) => setTimeout(r, 450));`);
   const closing = await run(`T.send('inside:close', { owner: 'b1' }); T.root().innerHTML = ''; T.root().hidden = true;

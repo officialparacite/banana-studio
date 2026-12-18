@@ -109,7 +109,17 @@
     requestAnimationFrame(function () { remember(); speaker(); });
     if (!moving()) return;
     var box = r.getBoundingClientRect();
-    if (lastFrom && box.width > 0 && box.height > 0) {
+    if (box.width > 0 && box.height > 0) return grow(r, box);
+    // The event came before the canvas was shown: grow it on the next frame, before it is first painted.
+    var from = lastFrom;
+    requestAnimationFrame(function () {
+      var later = r.getBoundingClientRect();
+      if (lastFrom === from && moving() && later.width > 0 && later.height > 0) grow(r, later);
+    });
+  }
+  function grow(r, box) {
+    var g = gs();
+    if (lastFrom) {
       g.fromTo(r, {
         scaleX: Math.max(0.04, lastFrom.width / box.width), scaleY: Math.max(0.04, lastFrom.height / box.height), opacity: 0.25,
         transformOrigin: (lastFrom.left + lastFrom.width / 2 - box.left) + 'px ' + (lastFrom.top + lastFrom.height / 2 - box.top) + 'px',
