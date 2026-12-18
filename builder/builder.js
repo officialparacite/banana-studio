@@ -1,6 +1,6 @@
-// Banana Studio builder: drag components onto a grid, move and resize them, set them up in
-// the Settings tab, wire buttons to API calls (test a call and click a field of its answer to
-// use it), and export the page as a userscript.
+// Banana Studio builder: drag components onto a grid, move and resize them, set their look in
+// the Look tab, go inside a part to wire what it does (builder/inside/), and export the page as
+// a userscript.
 //
 // The page shown in the middle runs runtime/banana.js, the same code every export carries.
 // Its calls go through the bridge userscript, so they're signed in like the exported page's.
@@ -58,30 +58,8 @@ const FIELDS = {
   progress: [['value', 'text', 'Value', 'A number, or a sum: {{done / total * 100}}'], ['max', 'text', 'Out of', 'Empty means 100'], ['showText', 'boolTrue', 'Show the percent']],
   image: [['src', 'text', 'Picture address', 'https://..., or a value: {{response.json.photo}}'], ['fit', 'fit', 'Fit'], ['alt', 'text', 'Words for screen readers']],
 };
-const EVENT_NAMES = { onClick: 'When clicked', onEnter: 'When Enter is pressed', onChange: 'When changed', onSelect: 'When a row is clicked', onLoad: 'When the page opens', onTimer: 'Every few minutes' };
+const EVENT_NAMES = { onClick: 'When clicked', onEnter: 'When Enter is pressed', onChange: 'When changed', onSelect: 'When a row is clicked', onLoad: 'When the page opens', onTimer: 'Every few minutes' }; // the step lists (compiled from insides)
 const PAGE_ID = '@page'; // stands for the page itself where step lists need a component
-const STEP_NAMES = {
-  request: 'Call an API', 'request-rec': 'Call an API from a recording', set: 'Put a value into a component', options: "Fill a dropdown's options", addrow: 'Add a row to a table',
-  click: 'Run another button', status: 'Show a status line', copy: 'Copy to the clipboard', open: 'Open a link',
-  notify: 'Show a desktop notification', sound: 'Play a sound', tab: 'Change the tab (title, count, blink)', download: 'Download as a file',
-  read: 'Read from the site', fill: "Type into the site's box", press: "Press the site's button", waitfor: 'Wait until it shows',
-  hide: 'Hide part of the site', show: 'Show it again', highlight: 'Highlight part of the site', filter: "Filter the site's rows",
-  if: 'If ... otherwise ...', each: 'For each item in a list', keep: 'Keep a value', wait: 'Wait',
-  confirm: 'Ask "Are you sure?"', stop: 'Stop here', code: 'Run JavaScript',
-};
-const STEP_GROUPS = [
-  ['Calls', ['request', 'request-rec']],
-  ['Components', ['set', 'options', 'addrow', 'click']],
-  ['Logic', ['if', 'each', 'keep', 'wait', 'confirm', 'stop']],
-  ['The site (pages on a site)', ['read', 'fill', 'press', 'waitfor', 'hide', 'show', 'highlight', 'filter']],
-  ['Tell me', ['status', 'notify', 'sound', 'tab']],
-  ['Files and clipboard', ['copy', 'download']],
-  ['Other', ['open']],
-  ['Your own code', ['code']],
-];
-const OPS = [['is', 'is'], ['isnt', "isn't"], ['gt', 'is more than'], ['lt', 'is less than'], ['gte', 'is at least'], ['lte', 'is at most'],
-  ['contains', 'contains'], ['lacks', "doesn't contain"], ['empty', 'is empty'], ['notempty', "isn't empty"]];
-const INNER_NAMES = { then: 'Then', else: 'Otherwise', steps: 'For each one, do' };
 const VALUE_TYPES = new Set(['label', 'badge', 'textbox', 'dropdown', 'checkbox', 'date', 'file', 'link', 'progress', 'image', 'table', 'json']);
 
 const state = {
@@ -517,6 +495,7 @@ function showLoaded(name, data) {
   state.cleanText = page ? pageText(page) : null;
   $('banner').hidden = true;
   if (switching) {
+    closeInside(); // switching pages closes the inside
     if (state.app) state.app.destroy();
     state.app = null;
     state.undo = [];
@@ -535,8 +514,10 @@ function showLoaded(name, data) {
     if (state.selected && !byId(state.selected)) state.selected = null;
     $('editor').value = data.text;
     refresh();
+    refreshInside();
   } else {
     // The file can't be edited visually until its JSON is fixed: show it in the JSON tab.
+    closeInside();
     state.page = null;
     $('editor').value = data.text;
     renderOverlay();
@@ -564,6 +545,72 @@ function change(edit, { merge = null, props = true } = {}) {
   scheduleSave();
 }
 
+// ---------- the door to a part's inside ----------
+// The inside (the components and wires behind a part, builder/inside/model.js) is drawn by
+// builder/inside/canvas.js, which defines window.InsideView. Every call checks it is there.
+const insideView = () => (window.InsideView && typeof window.InsideView.open === 'function' ? window.InsideView : null);
+const insideOpen = () => { const v = insideView(); return v && typeof v.isOpen === 'function' ? v.isOpen() : null; };
+const ownerOfId = (ownerId) => (ownerId === PAGE_ID ? state.page : byId(ownerId));
+// How many components are inside a part (or the page). A part with old step lists and no inside
+// yet counts the components its steps would bring in (they come in at the first edit inside).
+function insideCount(owner) {
+  if (!owner || typeof Inside === 'undefined') return 0;
+  try { return Inside.count(Inside.importSteps(owner)); } catch (e) { return 0; }
+}
+// Puts a new inside into a part (or the page), compiles the page, and saves it, with undo.
+function applyInside(ownerId, newInside, mergeKey) {
+  change((p) => {
+    const done = Inside.compile(Inside.setInside(p, ownerId, newInside)).page;
+    Object.keys(p).forEach((k) => delete p[k]);
+    Object.assign(p, done);
+  }, { merge: mergeKey || null, props: false });
+}
+window.applyInside = applyInside;
+function goInside(ownerId) {
+  if (!state.page || !ownerOfId(ownerId)) return false;
+  const v = insideView();
+  if (!v) { say('The inside view is not part of this build yet.', true); return false; }
+  closeValueMenu();
+  v.open(ownerId);
+  return true;
+}
+// The canvas calls this when it closes: the badge, the marks and the pinned values are fresh.
+window.insideClosed = () => { renderOverlay(); renderProps(); };
+// After an undo, a redo or a file change while the inside is open: the canvas draws again
+// (or closes, when the part it shows is gone).
+function refreshInside() {
+  const open = insideOpen();
+  if (!open) return;
+  const v = insideView();
+  if (!state.page || !ownerOfId(open)) { if (typeof v.close === 'function') v.close(); return; }
+  if (typeof v.refresh === 'function') v.refresh();
+}
+function closeInside() {
+  const v = insideView();
+  if (insideOpen() && typeof v.close === 'function') v.close();
+}
+// The Go inside counts in the Look tab, when an edit didn't draw it again (typing keeps its place).
+function freshenCounts() {
+  for (const b of document.querySelectorAll('#props .go-inside[data-owner]')) {
+    const n = insideCount(ownerOfId(b.dataset.owner));
+    const badge = b.querySelector('.inside-count');
+    if (badge) { badge.textContent = String(n); badge.hidden = n === 0; }
+  }
+}
+// "Go inside ›" with the count of components inside, in violet (hidden when there are none).
+function goInsideButton(ownerId, owner) {
+  const b = el('button', 'small go-inside', 'Go inside ›');
+  b.type = 'button';
+  b.dataset.owner = ownerId;
+  const n = insideCount(owner);
+  const badge = el('span', 'inside-count', String(n));
+  badge.hidden = n === 0;
+  b.append(badge);
+  b.title = ownerId === PAGE_ID ? 'What the page does when it opens, and on its timer' : 'What this part does: its events, calls and logic';
+  b.addEventListener('click', () => goInside(ownerId));
+  return b;
+}
+
 // Undo and redo keep the page's version: an export raised it, and going back below it would
 // make the next export look old to Tampermonkey.
 function restore(text) {
@@ -573,6 +620,7 @@ function restore(text) {
   state.mergeKey = null;
   if (state.selected && !byId(state.selected)) state.selected = null;
   refresh();
+  refreshInside();
   scheduleSave();
 }
 
@@ -652,6 +700,7 @@ function refresh({ props = true } = {}) {
   renderPreview();
   renderOverlay();
   if (props) renderProps();
+  else freshenCounts();
   if (document.activeElement !== $('editor') && state.page) $('editor').value = pageText(state.page);
   showProblems();
   showState();
@@ -967,18 +1016,13 @@ function drawWires() {
   host.prepend(svg);
 }
 
-// A step started or ended (Run mode, or a test): its wires light up, and the step's box says how it went.
+// A step started or ended (Run mode, or a test): the inside lights its component, the outside
+// wires light up, and how it went is kept in state.lastRuns (by owner and step).
 const runKey = (owner, st) => `${owner}|${JSON.stringify({ ...st, note: undefined })}`;
 function stepRan(ev) {
+  if (window.InsideView && typeof window.InsideView.stepRan === 'function') { try { window.InsideView.stepRan(ev); } catch (e) { /* the canvas's own trouble */ } }
   const owner = ownerOf(ev.from);
-  const key = runKey(owner, ev.step);
-  const boxes = [...document.querySelectorAll('#props .step[data-runkey]')].filter((b) => b.dataset.runkey === key);
-  if (ev.phase === 'start') {
-    for (const b of boxes) b.classList.add('running');
-    lightWires(owner, ev.step, true);
-    return;
-  }
-  for (const b of boxes) b.classList.remove('running');
+  if (ev.phase === 'start') { lightWires(owner, ev.step, true); return; }
   const f = Banana.stepFlow(ev.step);
   let value;
   try {
@@ -987,25 +1031,14 @@ function stepRan(ev) {
     if (kept) value = `${kept} = ${shortValue(vars[kept])}`;
     else if (f.writes.size) { const t = [...f.writes][0]; value = `${t} = ${shortValue(state.app.get(t))}`; }
   } catch (e) { value = undefined; }
-  const run = { ok: ev.ok, error: ev.error, time: new Date().toTimeString().slice(0, 8), value };
-  state.lastRuns.set(key, run);
+  const key = runKey(owner, ev.step);
+  state.lastRuns.set(key, { ok: ev.ok, error: ev.error, time: new Date().toTimeString().slice(0, 8), value });
   if (state.lastRuns.size > 500) state.lastRuns.delete(state.lastRuns.keys().next().value);
-  for (const b of boxes) showLastRun(b, run);
   lightWires(owner, ev.step, false, !ev.ok);
 }
 function shortValue(v) {
-  const t = v === undefined ? 'nothing' : typeof v === 'string' ? JSON.stringify(v) : JSON.stringify(v);
+  const t = v === undefined ? 'nothing' : JSON.stringify(v);
   return t && t.length > 90 ? `${t.slice(0, 90)}…` : t;
-}
-function showLastRun(box, run) {
-  let line = box.querySelector(':scope > .lastrun');
-  if (!line) {
-    line = el('div', 'lastrun');
-    box.querySelector(':scope > .head').after(line);
-  }
-  line.className = `lastrun ${run.ok ? 'ok' : 'bad'}`;
-  line.textContent = run.ok ? `ran ${run.time}${run.value ? ` · ${run.value}` : ''}` : `failed ${run.time}${run.error ? `: ${run.error}` : ''}`;
-  line.title = line.textContent;
 }
 const lit = new Map();
 function lightWires(owner, st, on, failed) {
@@ -1040,6 +1073,13 @@ function renderOverlay() {
     placeBox(box, c);
     box.append(el('span', 'ov-tag', `${c.id} · ${NAMES[c.type] || c.type}`));
     if (c.note) { box.title = c.note; box.classList.add('noted'); }
+    // A part with an inside shows a small violet mark with its count (Design mode only).
+    const inner = state.mode === 'design' ? insideCount(c) : 0;
+    if (inner) {
+      const mark = el('span', 'ov-inside', String(inner));
+      mark.title = `${inner} inside. Double-click to go inside.`;
+      box.append(mark);
+    }
     if (c.id === state.selected) {
       for (const dir of ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se']) {
         const h = el('div', `ov-handle h-${dir}`);
@@ -1337,14 +1377,10 @@ $('overlay').addEventListener('pointerdown', (ev) => {
   state.drag = { kind: handle ? 'resize' : 'move', dir: handle ? handle.dataset.dir : null, id, box: find(id), carried, x0: ev.clientX, y0: ev.clientY, orig: { x: c.x, y: c.y, w: c.w, h: c.h }, now: { x: c.x, y: c.y, w: c.w, h: c.h } };
 });
 
-// Double-clicking a component goes to its first setting (its text or title).
+// Double-clicking a component goes inside it.
 $('overlay').addEventListener('dblclick', () => {
-  if (state.mode !== 'design' || !state.selected) return;
-  const main = $('props').querySelector('[data-main]');
-  if (main) {
-    main.focus();
-    if (main.select) main.select();
-  }
+  if (state.mode !== 'design' || !state.selected || !byId(state.selected)) return;
+  goInside(state.selected);
 });
 
 $('overlay').addEventListener('pointermove', (ev) => {
@@ -1494,7 +1530,7 @@ function renameId(oldId, newId) {
   return true;
 }
 
-// ---------- the Settings tab ----------
+// ---------- the Look tab ----------
 
 function field(label, input, hint) {
   const row = el('div', 'f');
@@ -1565,15 +1601,18 @@ const preview = (v) => {
   const t = String(v);
   return typeof v === 'string' ? `"${t.length > 40 ? t.slice(0, 40) + '…' : t}"` : t;
 };
-// The answers of calls tested in Settings, by their answer name (so their fields can be picked before any Run).
+// The answers of calls tested inside ("Test this call", kept under inside:<owner>:<node>), by
+// their answer name, so their fields can be picked before any Run.
 function testedAnswers() {
   const out = {};
+  if (typeof Inside === 'undefined' || !state.page) return out;
   for (const [key, t] of state.tests) {
-    if (!t || !t.result || key.endsWith(':code')) continue;
-    const [id, path, i] = key.split(':');
-    const list = listAt(state.page, id, path.split('.').map((x) => (/^\d+$/.test(x) ? Number(x) : x)));
-    const step = list && list[Number(i)];
-    if (step && step.do === 'request') out[step.as || 'response'] = t.result;
+    if (typeof key !== 'string' || !key.startsWith('inside:') || !t) continue;
+    const [, owner, node] = key.split(':');
+    let name = '';
+    try { name = Inside.answerName(state.page, owner, node); } catch (e) { name = ''; }
+    const value = t && typeof t === 'object' && 'result' in t ? t.result : t;
+    if (name && value !== undefined) out[name] = value;
   }
   return out;
 }
@@ -1714,21 +1753,17 @@ function renderProps() {
   const c = byId(state.selected);
   if (!c) return renderPageProps(box);
 
-  const head = el('h2', '', `${c.id}`);
-  head.append(el('span', 'dim', NAMES[c.type] || c.type), el('span', 'grow'));
-  const dup = el('button', 'small', 'Duplicate');
-  dup.addEventListener('click', duplicateSelected);
-  const del = el('button', 'small danger', 'Delete');
-  del.addEventListener('click', removeSelected);
-  head.append(dup, del);
+  // Its id and type, and the door to its inside.
+  const head = el('div', 'look-head');
+  head.append(el('h2', '', `${c.id}`), el('span', 'type-tag', NAMES[c.type] || c.type), el('span', 'grow'), goInsideButton(c.id, c));
   box.append(head);
   box.append(Object.assign(el('div', 'prob'), { id: 'selProblems' }));
   box.append(noteBox(c.note, (v) => change((p) => { const k = p.components.find((x) => x.id === c.id); if (v.trim()) k.note = v; else delete k.note; }, { merge: `note:${c.id}`, props: false }), 'Note: what this part is for (optional)'));
 
   const idInput = textInput(c.id, () => {});
   idInput.addEventListener('change', () => { if (!renameId(c.id, idInput.value.trim())) idInput.value = c.id; });
-  idInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') idInput.blur(); });
-  box.append(field('Id', idInput, 'Steps and {{...}} values use it. Renaming updates them.'));
+  idInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); idInput.blur(); } });
+  box.append(field('Id', idInput, 'Insides and {{...}} values use it. Renaming updates them.'));
 
   const pos = el('div', 'pos');
   for (const k of ['x', 'y', 'w', 'h']) {
@@ -1757,7 +1792,13 @@ function renderProps() {
 
   if (state.page.kind === 'site') box.append(placeSection(c));
   box.append(lookSection(c));
-  for (const ev of Banana.EVENTS[c.type] || []) box.append(eventEditor(c, ev));
+  const dup = el('button', 'small', 'Duplicate');
+  dup.addEventListener('click', duplicateSelected);
+  const del = el('button', 'small danger', 'Delete');
+  del.addEventListener('click', removeSelected);
+  const ends = el('div', 'row part-ends');
+  ends.append(dup, del);
+  box.append(ends);
   showProblems();
 }
 
@@ -1788,7 +1829,7 @@ function placeSection(c) {
   }))), pl ? 'Switching here uses simple spots; in Design on the site, switching keeps the part where you see it.' : 'Put it on the site with Design on the site: drag it from the box on the site.'));
   if (pl && (pl.mode === 'in' || pl.mode === 'float')) {
     // A part In the page can't do without its anchor: while the box is empty, the hint says how to give one
-    // (typing doesn't draw Settings again, so the hint is changed by hand).
+    // (typing doesn't draw the Look tab again, so the hint is changed by hand).
     const hints = ['The site element it was dropped on. Pick it again on the site if the site changes.',
       'Type a CSS selector for the site element it goes next to (like #search), or drag the part onto the site with Design on the site.'];
     const hintFor = (v) => hints[pl.mode === 'in' && !String(v || '').trim() ? 1 : 0];
@@ -2049,7 +2090,9 @@ function settingField(c, key, kind, label, hint) {
 
 function renderPageProps(box) {
   const p = state.page;
-  box.append(el('h2', '', 'Page'));
+  const head = el('div', 'look-head');
+  head.append(el('h2', '', 'Page'), el('span', 'grow'), goInsideButton(PAGE_ID, p));
+  box.append(head);
   box.append(noteBox(p.note, (v) => change((q) => { if (v.trim()) q.note = v; else delete q.note; }, { merge: 'note:page', props: false }), 'Note: what this page is for (optional)'));
   box.append(el('div', 'hint', 'Drag components from the left onto the page. Click one to set it up here. Drag its edges to resize it. Delete removes it, arrow keys move it (Shift+arrows resize), ⌘D duplicates, ⌘Z undoes. Run (top) lets you use the page.'));
   const top = (key, label, hint, kind) => field(label, textInput(p[key], (v, input) => {
@@ -2096,10 +2139,7 @@ function renderPageProps(box) {
   widthBox.id = 'pageWidth';
   box.append(field('Page width (cells)', widthBox, 'Leave empty for a page as wide as its parts. The exported page sits in the middle of the window; the Guides show its outline and middle lines here.'));
   box.append(pageLookSection());
-  // The page's own steps: when it opens, and on a timer.
-  const holder = { id: PAGE_ID, onLoad: p.onLoad, onTimer: p.onTimer };
-  box.append(stepList(holder, ['onLoad'], EVENT_NAMES.onLoad));
-  const timer = stepList(holder, ['onTimer'], EVENT_NAMES.onTimer);
+  // How often the page's timer runs (what it does is inside the page: Go inside).
   const every = textInput(p.every, (v, i) => {
     const n = v === '' ? undefined : Number(v);
     const ok = n === undefined || (Number.isFinite(n) && n >= 0.01 && n <= 1440);
@@ -2107,8 +2147,7 @@ function renderPageProps(box) {
     if (ok) change((q) => { if (n === undefined) delete q.every; else q.every = n; }, { merge: 'page:every', props: false });
   }, { placeholder: 'minutes', kind: 'number' });
   every.classList.add('num');
-  timer.insertBefore(field('Every', every, 'Minutes between rounds, like 5. They run in Run mode and on the exported page.'), timer.children[1]);
-  box.append(timer);
+  box.append(field('Timer every', every, 'Minutes between rounds of the page\'s timer, like 5. What it does is inside the page (Go inside). It runs in Run mode and on the exported page.'));
   box.append(librariesSection());
   box.append(el('h3', '', `Components (${comps().length})`));
   const list = el('div', 'row');
@@ -2183,437 +2222,7 @@ function librariesSection() {
   return wrap;
 }
 
-// ---------- steps ----------
-
-// A list of steps in the page, found by its path from the component: ["onClick"], or
-// ["onClick", 2, "then"] for the Then steps of the third step.
-function listAt(page, compId, path) {
-  let v = compId === PAGE_ID ? page : page.components.find((k) => k && k.id === compId);
-  for (const key of path) {
-    if (v == null) return undefined;
-    v = v[key];
-  }
-  return v;
-}
-function ensureList(page, compId, path) {
-  const holder = listAt(page, compId, path.slice(0, -1));
-  const key = path[path.length - 1];
-  if (!Array.isArray(holder[key])) holder[key] = [];
-  return holder[key];
-}
-
-// Names a value can use at this place, besides components: answers, kept values, and the
-// item of each For each around it.
-function extraNames(c, path) {
-  const out = [];
-  let list = c;
-  for (let n = 0; n < path.length; n++) {
-    list = list && list[path[n]];
-    if (typeof path[n] === 'number' && list && list.do === 'each' && path[n + 1] === 'steps') out.push(list.as || 'item', 'index');
-  }
-  if (state.page.kind === 'site') {
-    out.push('site.url', 'site.path', 'site.parts', 'site.query', 'site.title');
-    const all = comps().filter((k) => k && typeof k.id === 'string');
-    const real = c.id === PAGE_ID ? null : all.find((k) => k.id === c.id);
-    const top = real && Banana.topOf(real, all);
-    if (top && top.place && top.place.each) out.push('row.text', 'row.cells', 'row.index', 'row.link');
-  }
-  for (const comp of comps()) {
-    for (const ev of Object.keys(EVENT_NAMES)) {
-      for (const st of Banana.allSteps(comp && comp[ev])) {
-        if (st && st.do === 'read' && st.as) out.push(st.as);
-        if (st && st.do === 'request') out.push(st.as || 'response');
-        if (st && st.do === 'keep' && st.name) out.push(st.name);
-        if (st && st.do === 'code') out.push(st.as || 'result');
-      }
-    }
-  }
-  return [...new Set(out)];
-}
-
-function freshStep(kind, c) {
-  const table = comps().find((x) => x && x.type === 'table')?.id || '';
-  return {
-    request: { do: 'request', method: 'GET', url: 'https://' },
-    set: { do: 'set', target: valueIds().find((x) => x !== c.id) || '', from: 'response.json' },
-    options: { do: 'options', target: comps().find((x) => x && x.type === 'dropdown')?.id || '', from: 'response.json', label: '', value: '' },
-    addrow: { do: 'addrow', target: table, value: {} },
-    click: { do: 'click', target: comps().find((x) => x && x.type === 'button' && x.id !== c.id)?.id || '' },
-    status: { do: 'status', text: 'Done' },
-    copy: { do: 'copy', from: 'response.text' },
-    open: { do: 'open', url: 'https://' },
-    notify: { do: 'notify', text: 'Done: {{response.status}}' },
-    sound: { do: 'sound', kind: 'ding' },
-    tab: { do: 'tab', title: 'Done!', blink: true },
-    download: { do: 'download', from: 'response.json', name: 'data.csv', format: 'csv' },
-    read: { do: 'read', selector: '', as: 'found' },
-    fill: { do: 'fill', selector: '', value: '' },
-    press: { do: 'press', selector: '' },
-    waitfor: { do: 'waitfor', selector: '', seconds: 10 },
-    hide: { do: 'hide', selector: '' },
-    show: { do: 'show', selector: '' },
-    highlight: { do: 'highlight', selector: '', contains: '', color: '#fff3b0' },
-    filter: { do: 'filter', selector: '', text: '' },
-    if: { do: 'if', left: '', op: 'is', right: '', then: [], else: [] },
-    each: { do: 'each', in: '', as: 'item', steps: [] },
-    keep: { do: 'keep', name: 'total', value: '' },
-    wait: { do: 'wait', seconds: 1 },
-    confirm: { do: 'confirm', text: 'Are you sure?' },
-    stop: { do: 'stop' },
-    code: { do: 'code', code: '// "input" is the value from "Give it" above.\n// What you return is kept under the name below.\nreturn input;', as: 'result' },
-  }[kind];
-}
-
-// "+ Add a step", with the kinds of step in groups.
-function addStepMenu(c, path) {
-  const s = el('select', 'add');
-  const first = el('option', '', '+ Add a step ▾');
-  first.value = '';
-  s.append(first);
-  for (const [group, kinds] of STEP_GROUPS) {
-    if (kinds.includes('read') && state.page.kind !== 'site') continue; // only a page on a site has a site page to work on
-    const g = el('optgroup');
-    g.label = group;
-    for (const kind of kinds) {
-      const o = el('option', '', STEP_NAMES[kind]);
-      o.value = kind;
-      g.append(o);
-    }
-    s.append(g);
-  }
-  s.addEventListener('change', () => {
-    const kind = s.value;
-    if (!kind) return;
-    s.value = '';
-    if (kind === 'request-rec') {
-      const at = (listAt(state.page, c.id, path) || []).length;
-      change((p) => { ensureList(p, c.id, path).push(freshStep('request', c)); });
-      recordingDialog((entry) => applyRecording(c, path, at, entry));
-      return;
-    }
-    change((p) => { ensureList(p, c.id, path).push(freshStep(kind, c)); });
-  });
-  return s;
-}
-
-function stepList(c, path, title) {
-  const wrap = el('div', title ? 'event' : 'steps');
-  if (title) wrap.append(el('h3', '', title));
-  const steps = listAt(state.page, c.id, path);
-  const list = Array.isArray(steps) ? steps : [];
-  if (!list.length) wrap.append(el('div', 'hint', title ? 'Nothing yet. Add a step:' : 'No steps yet.'));
-  list.forEach((st, i) => wrap.append(stepEditor(c, path, st, i, list.length)));
-  wrap.append(addStepMenu(c, path));
-  return wrap;
-}
-
-function eventEditor(c, ev) {
-  return stepList(c, [ev], EVENT_NAMES[ev] || ev);
-}
-
-function stepEditor(c, path, s, i, total) {
-  const box = el('div', 'step');
-  box.dataset.runkey = runKey(c.id, s);
-  const head = el('div', 'head');
-  head.append(el('b', '', `${i + 1}. ${STEP_NAMES[s.do] || s.do}`));
-  const mover = (label, title, fn, disabled) => {
-    const b = el('button', 'small', label);
-    b.title = title;
-    b.disabled = disabled;
-    b.addEventListener('click', fn);
-    return b;
-  };
-  const restep = (fn) => change((p) => fn(listAt(p, c.id, path)));
-  // A step inside an If or a For each: "inner" is the list it is in (then, else or steps), and
-  // the step that holds it is number holderAt of the list at holderPath.
-  const inner = path.length >= 3 ? path[path.length - 1] : null;
-  const holderPath = path.slice(0, -2);
-  const holderAt = path[path.length - 2];
-  const holder = (p) => listAt(p, c.id, holderPath)[holderAt];
-  const listOf = (st, key) => { if (!Array.isArray(st[key])) st[key] = []; return st[key]; };
-  const above = i > 0 ? (listAt(state.page, c.id, path) || [])[i - 1] : null;
-  head.append(
-    // Inside an If, Then and Otherwise read as one run: the first step of Otherwise goes up into Then,
-    // and the last step of Then goes down into Otherwise.
-    inner === 'else' && i === 0
-      ? mover('▲', `Move up, into ${INNER_NAMES.then}`, () => change((p) => { const h = holder(p); listOf(h, 'then').push(h.else.splice(0, 1)[0]); }), false)
-      : mover('▲', 'Move up', () => restep((list) => list.splice(i - 1, 0, list.splice(i, 1)[0])), i === 0),
-    inner === 'then' && i === total - 1
-      ? mover('▼', `Move down, into ${INNER_NAMES.else}`, () => change((p) => { const h = holder(p); listOf(h, 'else').unshift(h.then.splice(i, 1)[0]); }), false)
-      : mover('▼', 'Move down', () => restep((list) => list.splice(i + 1, 0, list.splice(i, 1)[0])), i === total - 1),
-  );
-  if (inner) {
-    head.append(mover('⇤', `Move out, to after the ${inner === 'steps' ? 'For each' : 'If'}`, () => change((p) => {
-      const st = listAt(p, c.id, path).splice(i, 1)[0];
-      listAt(p, c.id, holderPath).splice(holderAt + 1, 0, st);
-    }), false));
-  }
-  if (above && (above.do === 'if' || above.do === 'each')) {
-    head.append(mover('⇥', 'Move into the If or For each above', () => restep((list) => {
-      const into = list[i - 1];
-      listOf(into, into.do === 'if' ? 'then' : 'steps').push(list.splice(i, 1)[0]);
-    }), false));
-  }
-  head.append(mover('✕', 'Delete this step', () => restep((list) => list.splice(i, 1)), false));
-  // The step's note, or a small pencil to add one.
-  const addNote = () => {
-    const nb = noteBox(s.note, (v) => change((p) => { const st = listAt(p, c.id, path)[i]; if (v.trim()) st.note = v; else delete st.note; }, { merge: `step:${c.id}:${path.join('.')}:${i}:note`, props: false }), 'Note: what this step is for');
-    head.after(nb);
-    return nb;
-  };
-  if (s.note) {
-    box.append(head);
-    addNote();
-  } else {
-    const pencil = el('button', 'small pencil', '✎');
-    pencil.title = 'Add a note to this step';
-    pencil.addEventListener('click', () => { pencil.remove(); addNote().focus(); });
-    head.insertBefore(pencil, head.children[1]);
-    box.append(head);
-  }
-  const last = state.lastRuns.get(box.dataset.runkey);
-  if (last) showLastRun(box, last);
-
-  // Edits this step in the page (the step object is found again by position).
-  const setStep = (fn, key) => change((p) => fn(listAt(p, c.id, path)[i]), { merge: `step:${c.id}:${path.join('.')}:${i}:${key}`, props: false });
-  const extra = extraNames(c, path);
-  const sf = (label, input, wide) => {
-    const r = el('div', wide ? 'sf wide' : 'sf');
-    r.append(el('label', '', label), input);
-    return r;
-  };
-  const text = (key, label, placeholder, opts = {}) => {
-    const input = textInput(s[key], (v) => setStep((st) => { if (v === '' && opts.optional) delete st[key]; else st[key] = v; }, key), { placeholder });
-    return sf(label, opts.insert ? withInsert(input, (v) => setStep((st) => { st[key] = v; }, key), extra) : input);
-  };
-  // "From" and "Or text" are two ways to give one value, so filling one empties the other.
-  // Both empty means an empty text: it clears the component, and the step still has a value.
-  // (Typing doesn't draw Settings again, so the other box is emptied on screen by hand.)
-  const fromOrText = (fromHint, textHint = '') => {
-    const boxes = {};
-    const put = (key, v) => {
-      const other = key === 'from' ? 'value' : 'from';
-      setStep((st) => {
-        if (v !== '') { st[key] = v; delete st[other]; } else { delete st[key]; if (st[other] === undefined) st.value = ''; }
-      }, key);
-      if (v !== '') boxes[other].value = '';
-    };
-    boxes.from = textInput(s.from, (v) => put('from', v), { placeholder: fromHint });
-    boxes.value = textInput(s.value, (v) => put('value', v), { placeholder: textHint });
-    boxes.from.dataset.either = 'from';
-    boxes.value.dataset.either = 'value';
-    return [sf('From', boxes.from), sf('Or text', withInsert(boxes.value, (v) => put('value', v), extra))];
-  };
-  const target = (types, label = 'Into') => {
-    const ids = comps().filter((x) => x && types.has(x.type) && !(s.do === 'click' && x.id === c.id)).map((x) => [x.id, `${x.id} (${NAMES[x.type]})`]);
-    if (s.target && !ids.some(([v]) => v === s.target)) ids.unshift([s.target, `${s.target} (missing)`]);
-    return sf(label, selectInput([['', 'pick a component'], ...ids], s.target || '', (v) => setStep((st) => { st.target = v; }, 'target')));
-  };
-
-  if (s.do === 'request') {
-    const tester = testArea(c, path, s, i);
-    // Address, header and body edits change which values the test needs.
-    const setUrlish = (fn, key) => { setStep(fn, key); tester.drawValues(); };
-    const method = selectInput(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => [m, m]), String(s.method || 'GET').toUpperCase(), (v) => {
-      change((p) => { listAt(p, c.id, path)[i].method = v; });
-    });
-    method.style.width = '86px';
-    // The address gets the whole width and wraps, so a long one can be read in full.
-    const url = el('textarea', 'url');
-    url.rows = 2;
-    url.value = s.url == null ? '' : String(s.url);
-    url.placeholder = 'https://example.com/api/{{alias}}';
-    url.spellcheck = false;
-    url.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }); // an address is one line
-    url.addEventListener('input', () => {
-      if (url.value.includes('\n')) url.value = url.value.replace(/\n/g, '');
-      setUrlish((st) => { st.url = url.value; }, 'url');
-    });
-    const under = el('div', 'row');
-    const fromRec = el('button', 'small', 'From a recording');
-    fromRec.type = 'button';
-    fromRec.title = 'Copy a call from a Kiro Recorder recording into this step';
-    fromRec.addEventListener('click', () => recordingDialog((entry) => applyRecording(c, path, i, entry)));
-    under.append(method, insertMenu(url, (v) => setUrlish((st) => { st.url = v; }, 'url'), extra), fromRec);
-    const stack = el('div', 'stack');
-    stack.append(url, under);
-    box.append(sf('Address', stack));
-    const headers = el('textarea');
-    headers.placeholder = 'Name: value (one per line)';
-    headers.value = Object.entries(s.headers || {}).map(([k, v]) => `${k}: ${v}`).join('\n');
-    headers.addEventListener('input', () => setUrlish((st) => {
-      const h = {};
-      for (const line of headers.value.split('\n')) {
-        const at = line.indexOf(':');
-        if (at > 0) h[line.slice(0, at).trim()] = line.slice(at + 1).trim();
-      }
-      if (Object.keys(h).length) st.headers = h; else delete st.headers;
-    }, 'headers'));
-    box.append(sf('Headers', headers));
-    if (!['GET', 'HEAD'].includes(String(s.method || 'GET').toUpperCase())) {
-      const body = el('textarea');
-      body.placeholder = '{ "name": "{{alias}}" }  (JSON is sent as JSON)';
-      body.value = s.body === undefined ? '' : typeof s.body === 'string' ? s.body : JSON.stringify(s.body, null, 2);
-      body.addEventListener('input', () => setUrlish((st) => {
-        const t = body.value;
-        if (!t.trim()) { delete st.body; body.classList.remove('bad'); return; }
-        try {
-          const v = JSON.parse(t);
-          if (v && typeof v === 'object') { st.body = v; body.classList.remove('bad'); return; }
-        } catch (e) { /* not JSON: sent as text */ }
-        body.classList.toggle('bad', /^\s*[{[]/.test(t));
-        st.body = t;
-      }, 'body'));
-      box.append(sf('Body', body));
-    }
-    box.append(text('as', 'Answer name', 'response', { optional: true }));
-    const flags = el('div', 'row');
-    flags.append(
-      checkbox('Fetch once, then reuse (tokens)', s.once === true, (on) => setStep((st) => { if (on) st.once = true; else delete st.once; }, 'once')),
-      checkbox('Keep going if it fails', s.continueOnError === true, (on) => setStep((st) => { if (on) st.continueOnError = true; else delete st.continueOnError; }, 'coe')),
-    );
-    box.append(flags);
-    box.append(tester);
-  } else if (s.do === 'set') {
-    box.append(target(VALUE_TYPES));
-    box.append(...fromOrText('a path, e.g. response.json.items', 'e.g. Found {{response.json.count}}'));
-  } else if (s.do === 'options') {
-    box.append(target(new Set(['dropdown']), 'Dropdown'));
-    box.append(text('from', 'From list', 'e.g. response.json.items'));
-    box.append(text('label', 'Show field', 'e.g. name (empty: the item itself)', { optional: true }));
-    box.append(text('value', 'Send field', 'e.g. id (empty: same as shown)', { optional: true }));
-  } else if (s.do === 'click') {
-    box.append(target(new Set(['button']), 'Button'));
-  } else if (s.do === 'status') {
-    box.append(text('text', 'Text', 'e.g. Found {{response.json.items | length}}', { insert: true }));
-  } else if (s.do === 'copy') {
-    box.append(...fromOrText('a path, e.g. response.text'));
-    box.append(sf('As', selectInput([['text', 'text'], ['table', 'a table (pastes into Excel as rows)']], s.format || 'text', (v) => setStep((st) => { if (v === 'text') delete st.format; else st.format = v; }, 'format'))));
-  } else if (Banana.SITE_STEPS.includes(s.do)) {
-    box.append(selectorField(s, i, setStep, s.do === 'highlight' || s.do === 'filter' || s.do === 'hide' || s.do === 'show'));
-    if (s.do === 'read') {
-      box.append(text('as', 'Keep it as', 'e.g. found, then use {{found}}'));
-      box.append(text('attr', 'Read', 'empty: its text (or what is typed in it); or an attribute, like href', { optional: true }));
-      box.append(checkbox('Every match (a list)', s.all === true, (on) => setStep((st) => { if (on) st.all = true; else delete st.all; }, 'all')));
-    } else if (s.do === 'fill') {
-      box.append(text('value', 'Type', 'e.g. {{alias}}', { insert: true }));
-    } else if (s.do === 'waitfor') {
-      box.append(numberField('seconds', 'At most', 'seconds (10)', true));
-    } else if (s.do === 'highlight') {
-      box.append(text('contains', 'Only if it has', 'e.g. Blocking (empty: all of them)', { optional: true, insert: true }));
-      box.append(sf('Color', colorField(s.color, (v) => setStep((st) => { st.color = v; }, 'color'), () => setStep((st) => { delete st.color; }, 'color'))));
-    } else if (s.do === 'filter') {
-      box.append(text('text', 'Keep rows with', 'e.g. {{search}} (empty: show all)', { optional: true, insert: true }));
-    }
-  } else if (s.do === 'download') {
-    box.append(...fromOrText('a path, e.g. response.json.items or table1'));
-    box.append(text('name', 'File name', 'e.g. people-{{today}}.csv', { insert: true }));
-    box.append(sf('Format', selectInput([['csv', 'CSV (opens in Excel)'], ['json', 'JSON'], ['text', 'Text']], s.format || 'csv', (v) => setStep((st) => { st.format = v; }, 'format'))));
-  } else if (s.do === 'notify') {
-    box.append(text('title', 'Title', 'empty: the page title', { optional: true, insert: true }));
-    box.append(text('text', 'Text', 'e.g. {{rows | count}} new tickets', { insert: true }));
-    box.append(el('div', 'hint', 'The first time, the browser asks whether this page may show notifications.'));
-  } else if (s.do === 'sound') {
-    const kind = selectInput([['ding', 'Ding'], ['done', 'Done (two notes)'], ['alert', 'Alert (three beeps)']], s.kind || 'ding', (v) => setStep((st) => { st.kind = v; }, 'kind'));
-    const tryIt = el('button', 'small', '▶ Try');
-    tryIt.type = 'button';
-    tryIt.addEventListener('click', () => state.app && state.app.run([{ do: 'sound', kind: kind.value }]));
-    const r = el('div', 'row');
-    r.append(kind, tryIt);
-    box.append(sf('Sound', r));
-  } else if (s.do === 'tab') {
-    box.append(text('title', 'Title', 'e.g. ({{rows | count}}) Tickets', { optional: true, insert: true }));
-    box.append(text('badge', 'Count on its icon', 'e.g. {{rows | count}}', { optional: true, insert: true }));
-    box.append(checkbox('Blink until you look at the tab', s.blink === true, (on) => setStep((st) => { if (on) st.blink = true; else delete st.blink; }, 'blink')));
-  } else if (s.do === 'open') {
-    box.append(text('url', 'Address', 'https://site/items/{{table1.selected.id}}', { insert: true }));
-  } else if (s.do === 'addrow') {
-    box.append(target(new Set(['table']), 'Table'));
-    const fields = el('textarea');
-    fields.placeholder = 'One field per line, like\nalias: {{item}}\nname: {{response.json.name}}';
-    fields.value = s.value && typeof s.value === 'object' ? Object.entries(s.value).map(([k, v]) => `${k}: ${v}`).join('\n') : '';
-    fields.addEventListener('input', () => setStep((st) => {
-      const row = {};
-      for (const line of fields.value.split('\n')) {
-        const at = line.indexOf(':');
-        if (at > 0) row[line.slice(0, at).trim()] = line.slice(at + 1).trim();
-      }
-      st.value = row;
-    }, 'value'));
-    box.append(sf('Row', fields));
-    box.append(text('from', 'Or from', 'a path to a whole row, e.g. response.json', { optional: true }));
-  } else if (s.do === 'if') {
-    if (s.test !== undefined) {
-      box.append(text('test', 'Test', 'e.g. response.status == 404'));
-    } else {
-      box.append(text('left', 'Value', 'e.g. {{response.status}}', { insert: true }));
-      box.append(sf('Check', selectInput(OPS, s.op || 'is', (v) => change((p) => { listAt(p, c.id, path)[i].op = v; }))));
-      if (!['empty', 'notempty'].includes(s.op)) box.append(text('right', 'Against', 'e.g. 404 or {{other}}', { insert: true }));
-    }
-    for (const key of ['then', 'else']) box.append(innerList(c, [...path, i, key], INNER_NAMES[key]));
-  } else if (s.do === 'each') {
-    box.append(text('in', 'List', 'e.g. {{response.json.items}} or {{text1 | lines}}', { insert: true }));
-    box.append(text('as', 'Call each one', 'item', { optional: true }));
-    box.append(numberField('wait', 'Wait between', 'seconds (optional)', true));
-    box.append(innerList(c, [...path, i, 'steps'], `${INNER_NAMES.steps} ({{${s.as || 'item'}}} is the one)`));
-  } else if (s.do === 'keep') {
-    box.append(text('name', 'Name', 'e.g. total'));
-    box.append(text('value', 'Value', 'e.g. {{total + 1}}', { optional: true, insert: true }));
-  } else if (s.do === 'wait') {
-    box.append(numberField('seconds', 'Seconds', '1'));
-  } else if (s.do === 'confirm') {
-    box.append(text('text', 'Question', 'Are you sure?', { insert: true }));
-  } else if (s.do === 'stop') {
-    box.append(text('text', 'Message', 'optional, shown in the status bar', { optional: true, insert: true }));
-  } else if (s.do === 'code') {
-    box.append(text('input', 'Give it', 'optional, e.g. {{response.json}}: your code gets it as "input"', { optional: true, insert: true }));
-    const code = el('textarea', 'code');
-    code.spellcheck = false;
-    code.value = s.code || '';
-    code.rows = Math.min(24, Math.max(6, code.value.split('\n').length + 1));
-    const bad = el('div', 'err');
-    bad.hidden = true;
-    let checkTimer;
-    const check = () => {
-      clearTimeout(checkTimer);
-      checkTimer = setTimeout(async () => {
-        try {
-          const r = await api('/api/code-check', { method: 'POST', body: JSON.stringify({ code: code.value }) });
-          if (!code.isConnected) return;
-          bad.hidden = !r.error;
-          bad.textContent = r.error ? `JavaScript: ${r.error}` : '';
-          code.classList.toggle('bad', !!r.error);
-        } catch (e) { /* the server is away: the export checks it again */ }
-      }, 400);
-    };
-    code.addEventListener('keydown', (ev) => {
-      if (ev.key !== 'Tab' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-      ev.preventDefault(); // Tab indents instead of leaving the box
-      code.setRangeText('  ', code.selectionStart, code.selectionEnd, 'end');
-      code.dispatchEvent(new Event('input'));
-    });
-    code.addEventListener('input', () => { setStep((st) => { st.code = code.value; }, 'code'); check(); });
-    check();
-    const stack = el('div', 'stack');
-    stack.append(code, bad);
-    box.append(sf('JavaScript', stack, true));
-    box.append(text('as', 'Keep it as', 'result', { optional: true }));
-    const libs = Array.isArray(state.page.libraries) ? state.page.libraries : [];
-    box.append(el('div', 'hint', `Your code gets: input (the value above); values (every component and kept value, like values.${valueIds()[0] || 'text1'}); get('response.json.name'); set('${valueIds()[0] || 'label1'}', 'text'); await request('https://...') or request({ method, url, headers, body }); log('a note'); await wait(1); site; row. What it returns is kept under the name above, for later steps.${libs.length ? ` Libraries on this page: ${libs.join(', ')}.` : ' Add libraries in the page\'s settings.'}`));
-    box.append(codeTestArea(c, path, s, i));
-  }
-  return box;
-
-  function numberField(key, label, placeholder, optional) {
-    const input = textInput(s[key], (v, el2) => {
-      const n = Number(v);
-      const ok = (v === '' && optional) || (v !== '' && Number.isFinite(n) && n >= 0 && n <= 600);
-      el2.classList.toggle('bad', !ok);
-      if (ok) setStep((st) => { if (v === '') delete st[key]; else st[key] = n; }, key);
-    }, { placeholder, kind: 'number' });
-    return sf(label, input);
-  }
-}
+// ---------- helpers the inside canvas may use ----------
 
 // ---------- calls from Kiro Recorder recordings ----------
 
@@ -2648,46 +2257,21 @@ function drawRecList() {
     list.append(row);
   }
 }
+// A call picked in a recording, as a step: { step, answer, tokens }. A call to the page's own
+// site is written without the site (/practice/api/people), as calls written by hand are: the
+// preview and the export both read such an address as the page's site.
+function recordedCall(entry) {
+  const { step, answer, tokens } = Banana.fromRecording(entry);
+  let own = '';
+  try { own = new URL(state.page.host).origin; } catch (e) { own = ''; }
+  if (own && step.url.slice(0, own.length + 1).toLowerCase() === `${own}/`) step.url = step.url.slice(own.length);
+  return { step, answer, tokens };
+}
 // A GraphQL call's operation name, so the many calls to one /graphql address can be told apart.
 function recOperation(e) {
   try { const b = JSON.parse(e.requestBody); return b && typeof b.operationName === 'string' ? b.operationName : ''; } catch (err) { return ''; }
 }
 // The call becomes the step (keeping its answer name); its recorded answer is shown as if tested.
-function applyRecording(c, path, i, entry) {
-  const { step, answer, tokens } = Banana.fromRecording(entry);
-  // A call to the page's own site is written without the site (/practice/api/people), as steps
-  // written by hand are: the preview and the export both read such an address as the page's site.
-  let own = '';
-  try { own = new URL(state.page.host).origin; } catch (e) { own = ''; }
-  if (own && step.url.slice(0, own.length + 1).toLowerCase() === `${own}/`) step.url = step.url.slice(own.length);
-  if (answer) state.tests.set(`${c.id}:${path.join('.')}:${i}`, { result: answer, recorded: true });
-  change((p) => {
-    const list = listAt(p, c.id, path);
-    const old = list[i] || {};
-    list[i] = { ...step, ...(old.as ? { as: old.as } : {}), ...(old.once ? { once: true } : {}) };
-  });
-  say(`Copied ${step.method} ${step.url.replace(/^https?:\/\//, '').slice(0, 60)} from the recording.${tokens.length ? ` Its ${tokens.join(', ')} header holds a value from that visit; such values change, so add a call before this one that fetches it, tick "Fetch once, then reuse" on it, and use its answer in this header.` : ''}`);
-}
-
-// Which part of the site a step works on: a CSS selector, typed or picked on the site.
-function selectorField(s, i, setStep, rows) {
-  const r = el('div', 'row');
-  r.style.flexWrap = 'nowrap';
-  const input = textInput(s.selector, (v) => setStep((st) => { st.selector = v; }, 'selector'), { placeholder: rows ? 'e.g. table#list tr' : 'e.g. #search' });
-  input.classList.add('mono');
-  const pick = el('button', 'small', 'Pick on the site');
-  pick.title = 'Click it, then click that part of the site in the site tab';
-  pick.addEventListener('click', () => pickOnSite((found) => {
-    const v = rows ? found.rows : found.selector;
-    input.value = v;
-    setStep((st) => { st.selector = v; }, 'selector');
-    say(`Picked ${v}${found.text ? ` ("${found.text.slice(0, 40)}")` : ''}.`);
-  }));
-  r.append(input, pick);
-  const wrap = el('div', 'sf');
-  wrap.append(el('label', '', rows ? 'Which ones' : 'Which part'), r);
-  return wrap;
-}
 
 // Asks the site tab for a site element: the next click there answers.
 function pickOnSite(onPicked) {
@@ -2701,176 +2285,6 @@ function pickOnSite(onPicked) {
   say('Now click that part of the site in the site tab (Esc there stops).');
 }
 
-// The steps inside an If or a For each, drawn inside its box.
-function innerList(c, path, label) {
-  const block = el('div', 'inner');
-  block.append(el('div', 'inner-label', label), stepList(c, path, null));
-  return block;
-}
-
-// The components a request uses ({{alias}} in its address, headers or body).
-const sf2 = (label, input) => {
-  const r = el('div', 'sf');
-  r.append(el('label', '', label), input);
-  return r;
-};
-
-function usedIds(s) {
-  const found = [];
-  const scan = (v) => {
-    if (typeof v === 'string') {
-      for (const m of v.matchAll(/\{\{\s*([A-Za-z][\w-]*)/g)) if (byId(m[1]) && !found.includes(m[1])) found.push(m[1]);
-    } else if (Array.isArray(v)) {
-      v.forEach(scan);
-    } else if (v && typeof v === 'object') {
-      Object.values(v).forEach(scan);
-    }
-  };
-  scan([s.url, s.headers, s.body]);
-  return found;
-}
-
-// "Test this call": runs the request with the page's current values, shows the answer as a
-// tree, and turns a clicked field into a step.
-function testArea(c, path, s, i) {
-  const area = el('div', 'tested');
-  // The text boxes the call uses can be filled in right here, without going to Run mode.
-  // What's typed goes into the page's own text box, as if typed there.
-  const values = el('div', 'tvalues');
-  area.drawValues = () => {
-    values.textContent = '';
-    for (const id of usedIds(s)) {
-      const comp = byId(id);
-      let now;
-      try { now = state.app ? state.app.get(id) : undefined; } catch (e) { now = undefined; }
-      if (comp.type === 'textbox') {
-        const input = textInput(now, (v) => { try { state.app.set(id, v); } catch (e) { /* gone */ } }, { placeholder: `what ${id} holds for the test` });
-        input.dataset.testValue = id;
-        values.append(sf2(`{{${id}}}`, input));
-      } else {
-        const shown = now === undefined || now === '' ? '(empty)' : typeof now === 'object' ? JSON.stringify(now).slice(0, 80) : String(now);
-        values.append(sf2(`{{${id}}}`, el('span', 'dim', shown)));
-      }
-    }
-  };
-  area.drawValues();
-  const btn = el('button', 'small', 'Test this call');
-  const out = el('div');
-  area.append(values, btn, out);
-  const key = `${c.id}:${path.join('.')}:${i}`;
-  const show = () => {
-    out.textContent = '';
-    const t = state.tests.get(key);
-    if (!t) {
-      out.append(el('div', 'hint', usedIds(s).length
-        ? 'Runs the call now with the values above. Then click a field of the answer to use it.'
-        : 'Runs the call now. Then click a field of the answer to use it.'));
-      return;
-    }
-    if (t.error) {
-      out.append(el('div', 'err', t.error));
-      return;
-    }
-    const r = t.result;
-    out.append(el('div', r.ok ? 'good' : 'err', t.recorded ? `${r.status}, recorded from ${r.url}: click a field to use it, or Test this call for a fresh answer` : `${r.status} from ${r.url} in ${r.ms} ms`));
-    const name = s.as || 'response';
-    const root = { status: r.status, headers: r.headers };
-    if (r.json !== null) root.json = r.json;
-    else root.text = r.text.length > 4000 ? r.text.slice(0, 4000) + '…' : r.text;
-    const pick = el('div', 'pickbar');
-    pick.hidden = true;
-    const tree = el('div', 'tree');
-    tree.append(treeNode(root, name, (where, value) => showPick(pick, c, path, i, where, value, tree)));
-    out.append(tree, pick);
-  };
-  btn.addEventListener('click', async () => {
-    // The page shown can change during the call: keep to the one this test belongs to.
-    const app = state.app;
-    const tests = state.tests;
-    if (!app) return;
-    btn.disabled = true;
-    btn.textContent = 'Calling...';
-    const step = (listAt(state.page, c.id, path) || [])[i] || s; // the step as it is now (typing doesn't draw Settings again)
-    const name = step.as || 'response';
-    const before = app.log().length;
-    const prev = app.vars()[name];
-    await app.run([{ ...step, once: false }]); // a test always makes the call
-    const result = app.vars()[name];
-    const lines = app.log();
-    if (result && result !== prev) tests.set(key, { result });
-    else tests.set(key, { error: lines.length > before ? lines[0].text : 'The call failed.' });
-    btn.disabled = false;
-    btn.textContent = 'Test this call';
-    show();
-  });
-  show();
-  return area;
-}
-
-// "Test this code": runs the step now with the page's current values and shows what it returned.
-function codeTestArea(c, path, s, i) {
-  const area = el('div', 'tested');
-  const btn = el('button', 'small', 'Test this code');
-  const out = el('div');
-  area.append(btn, out);
-  const key = `${c.id}:${path.join('.')}:${i}:code`;
-  // The step as it is now: typing in its boxes doesn't draw Settings again, so "s" may be old.
-  const current = () => (listAt(state.page, c.id, path) || [])[i] || s;
-  let name = s.as || 'result';
-  const show = () => {
-    out.textContent = '';
-    const t = state.tests.get(key);
-    if (!t) {
-      out.append(el('div', 'hint', 'Runs the code now with what the page holds. Then click a field of what it returned to use it.'));
-      return;
-    }
-    if (t.error) {
-      out.append(el('div', 'err', t.error));
-      return;
-    }
-    const v = t.result;
-    const kind = Array.isArray(v) ? `a list of ${v.length}` : v === null ? 'nothing' : typeof v === 'object' ? `an object with ${Object.keys(v).length} field(s)` : typeof v === 'string' ? 'a text' : `a ${typeof v}`;
-    out.append(el('div', 'good', `It returned ${kind}, kept as ${name}`));
-    const pick = el('div', 'pickbar');
-    pick.hidden = true;
-    const tree = el('div', 'tree');
-    if (v && typeof v === 'object') tree.append(treeNode(v, name, (where, value) => showPick(pick, c, path, i, where, value, tree)));
-    else {
-      const line = el('div');
-      const k = el('span', 'k', name);
-      k.title = `Click to use ${name}`;
-      k.addEventListener('click', () => { k.classList.add('picked'); showPick(pick, c, path, i, name, v, tree); });
-      line.append(k, el('span', 'v', `: ${typeof v === 'string' ? JSON.stringify(v.length > 300 ? v.slice(0, 300) + '…' : v) : String(v)}`));
-      tree.append(line);
-    }
-    out.append(tree, pick);
-  };
-  btn.addEventListener('click', async () => {
-    const app = state.app;
-    const tests = state.tests;
-    if (!app) return;
-    btn.disabled = true;
-    btn.textContent = 'Running...';
-    const before = app.log().length;
-    const marker = {};
-    const step = current();
-    name = step.as || 'result';
-    app.vars()[name] = marker; // tells a fresh result from an old one
-    const ok = await app.run([step]);
-    const result = app.vars()[name];
-    const lines = app.log();
-    if (ok && result !== marker) tests.set(key, { result });
-    else {
-      if (app.vars()[name] === marker) delete app.vars()[name];
-      tests.set(key, { error: lines.length > before ? lines[0].text.replace(/^page: /, '') : 'The code failed.' });
-    }
-    btn.disabled = false;
-    btn.textContent = 'Test this code';
-    show();
-  });
-  show();
-  return area;
-}
 
 const isPlainKey = (k) => /^[^.[\]\s"']+$/.test(k);
 
@@ -2919,37 +2333,6 @@ function treeNode(value, path, onPick, depth = 0) {
     if (Array.isArray(value) && value.length > 30) wrap.append(el('div', 'v', `… ${value.length - 30} more`));
   }
   return wrap;
-}
-
-function showPick(bar, c, listPath, i, path, value) {
-  bar.textContent = '';
-  bar.hidden = false;
-  const code = el('code', '', path);
-  const targets = comps().filter((x) => x && VALUE_TYPES.has(x.type)).map((x) => [x.id, `${x.id} (${NAMES[x.type]})`]);
-  const guess = Array.isArray(value)
-    ? comps().find((x) => x && x.type === 'table')?.id
-    : comps().find((x) => x && (x.type === 'label' || x.type === 'json'))?.id;
-  const into = selectInput([['', 'put it into ▾'], ...targets], guess || '', () => {});
-  const add = el('button', 'small', 'Add step');
-  add.addEventListener('click', () => {
-    if (!into.value) { say('Pick the component to put it into.', true); return; }
-    const dest = byId(into.value);
-    const step = dest.type === 'dropdown' && Array.isArray(value)
-      ? { do: 'options', target: dest.id, from: path }
-      : { do: 'set', target: dest.id, from: path };
-    change((p) => {
-      const list = listAt(p, c.id, listPath);
-      list.splice(i + 1, 0, step);
-    });
-    say(`Added: put ${path} into ${dest.id}. Switch to Run to try the button.`);
-  });
-  const copy = el('button', 'small', 'Copy {{…}}');
-  copy.title = 'Copy it as a value you can paste into a text or address';
-  copy.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(`{{${path}}}`);
-    say(`Copied {{${path}}}`);
-  });
-  bar.append(code, into, add, copy);
 }
 
 // ---------- problems, JSON tab, export ----------
@@ -3178,6 +2561,10 @@ $('editor').addEventListener('keydown', (ev) => {
     t.dispatchEvent(new Event('input'));
   }
 });
+// Keys that came while the inside was open are the canvas's, also when the canvas closes it
+// on the way (Esc): noted here first, before any other key handler runs.
+const keysInside = new WeakSet();
+document.addEventListener('keydown', (ev) => { if (insideOpen()) keysInside.add(ev); }, true);
 document.addEventListener('keydown', (ev) => {
   const mod = ev.metaKey || ev.ctrlKey;
   if (mod && ev.key === 's') {
@@ -3192,10 +2579,14 @@ document.addEventListener('keydown', (ev) => {
     return;
   }
   if (mod && ev.key === 'y') { ev.preventDefault(); redo(); return; }
+  // While the inside is open its keys are the canvas's (Esc goes back out there).
+  if (keysInside.has(ev) || insideOpen()) return;
   if (state.mode !== 'design' || !state.page) return;
   if (mod && ev.key === 'd') { ev.preventDefault(); duplicateSelected(); return; }
   if (ev.key === 'Escape') { select(null); return; }
   if (!state.selected) return;
+  // Enter on the selected part (the keyboard on the page, not on a box or a button) goes inside it.
+  if (ev.key === 'Enter' && !mod && !ev.defaultPrevented && (ev.target === document.body || ev.target === document.documentElement) && byId(state.selected)) { ev.preventDefault(); goInside(state.selected); return; }
   if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); removeSelected(); return; }
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (arrows[ev.key]) {

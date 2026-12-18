@@ -390,3 +390,18 @@ textarea.note::placeholder { color: #b6a25a; }
 .valrow .more { font-size: 11px; color: var(--accent); padding: 1px 6px; border-radius: 5px; }
 .valrow .more:hover { background: var(--panel); outline: 1px solid var(--accent-line); }
 .valtree { margin: 2px 8px 6px 16px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; max-height: 240px; overflow: auto; }
+
+/* ---------- the Look tab: the door to a part's inside ---------- */
+:root { --inside: #b392ff; --inside-soft: #f1ebff; --inside-ink: #5b3cc4; }
+.look-head { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.look-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--hover); color: var(--muted); }
+button.go-inside { gap: 8px; padding: 0 6px 0 10px; height: 30px; }
+button.go-inside:hover:not(:disabled) { border-color: var(--inside); background: var(--inside-soft); }
+.inside-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center;
+  color: var(--inside-ink); background: var(--inside-soft); border: 1px solid var(--inside); }
+.part-ends { justify-content: flex-end; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+/* The mark on a part of the stage that has an inside (Design mode). */
+.ov-inside { position: absolute; right: -7px; bottom: -7px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; z-index: 2;
+  font: 700 10px/16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-align: center; color: #fff; background: var(--inside);
+  box-shadow: 0 0 0 2px var(--panel); pointer-events: none; }

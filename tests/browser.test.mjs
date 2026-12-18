@@ -414,7 +414,7 @@ try {
       grid: ${byId('stage')}.classList.contains('grid'),
       buttonFont: getComputedStyle(${q('.bn-button')}).fontFamily, textFont: getComputedStyle(${q('.bn-root')}).fontFamily };
   })()`);
-  yes('the Settings tab shows first; JSON, Export and Help stay hidden', shown.props && !shown.json && !shown.exportTab && !shown.help, JSON.stringify({ props: shown.props, json: shown.json, exportTab: shown.exportTab, help: shown.help }));
+  yes('the Look tab shows first; JSON, Export and Help stay hidden', (await evaluate(sid, `document.querySelector('.tabs button[data-tab="props"]').textContent`)) === 'Look' && shown.props && !shown.json && !shown.exportTab && !shown.help, JSON.stringify({ props: shown.props, json: shown.json, exportTab: shown.exportTab, help: shown.help }));
   yes('the "changed on disk" strip and the install links stay hidden', !shown.banner && !shown.install && !shown.openPage, JSON.stringify({ banner: shown.banner, install: shown.install, openPage: shown.openPage }));
   yes('the components are in groups', shown.palette === 'Layout:panel,groupbox,divider | Inputs:textbox,dropdown,checkbox,date,file | Actions:button,link | Display:label,badge,progress,image,table,json,status', shown.palette);
   yes('Design mode: the grid shows, and every component has a box to grab', shown.grid && shown.boxes === testPage.components.length, `grid ${shown.grid}, ${shown.boxes} boxes`);
@@ -494,8 +494,8 @@ try {
     return { text: k ? k.textContent : '', n: ${S}.querySelectorAll('[data-id="st"] .kept').length, color: k ? getComputedStyle(k).color : '', red: e ? getComputedStyle(e).color : '', line: l || null }; })()`);
   yes('...its status line ends in ". Kept going.", is marked kept, and is drawn amber, not red', keptLine.n === 1 && /GET 500 .*boom on the server\. Kept going\.$/.test(keptLine.text) && !!keptLine.line && keptLine.line.kept === true && keptLine.line.ok === false
     && keptLine.line.text.endsWith('. Kept going.') && !!keptLine.color && !!keptLine.red && keptLine.color !== keptLine.red, JSON.stringify(keptLine));
-  const keptRun = await evaluate(sid, `[...document.querySelectorAll('#props .step > .lastrun')].map((l) => l.className + ' | ' + l.textContent)`);
-  yes('...and in Settings the call\'s "last run" line doesn\'t say it failed and stopped the steps', keptRun.length === 2 && keptRun.every((l) => l.startsWith('lastrun ok | ran ')) && !(await evaluate(sid, `${byId('sbMsg')}.classList.contains('err')`)), JSON.stringify(keptRun));
+  const keptRun = await evaluate(sid, `[...state.lastRuns].filter(([k]) => k.startsWith('keptbtn|')).map(([, r]) => r.ok)`);
+  yes('...and the builder keeps both steps as having run fine, not as a failure that stopped them', keptRun.length === 2 && keptRun.every((ok) => ok === true) && !(await evaluate(sid, `${byId('sbMsg')}.classList.contains('err')`)), JSON.stringify(keptRun));
   await evaluate(sid, `(select(null), true)`);
   await click(sid, await pos(sid, q('[data-id="redir"]')));
   yes('a call sent on to another site says to sign in', await until(sid, `${q('[data-id="st"]')}.textContent.includes('was sent on to [::1]')`));
@@ -663,7 +663,7 @@ try {
   };
   await makeNew('drag-test');
   const dt = path.join(tmp, 'pages/drag-test.json');
-  yes('New makes a page and opens it, on the Settings tab', await until(sid, `document.querySelector('#pageList li.on')?.dataset.name === 'drag-test' && ${S}.querySelectorAll('.bn-c').length === 2 && !document.querySelector('.tab[data-tab="props"]').hidden`) && fs.existsSync(dt));
+  yes('New makes a page and opens it, on the Look tab', await until(sid, `document.querySelector('#pageList li.on')?.dataset.name === 'drag-test' && ${S}.querySelectorAll('.bn-c').length === 2 && !document.querySelector('.tab[data-tab="props"]').hidden`) && fs.existsSync(dt));
   const comp = (id) => JSON.parse(fs.readFileSync(dt, 'utf8')).components.find((c) => c.id === id);
   const at = (id) => { const c = comp(id); return c ? JSON.stringify([c.x, c.y, c.w, c.h]) : 'none'; };
   const box = (id) => `document.querySelector('#overlay .ov-box[data-id="${id}"]')`;
@@ -689,7 +689,7 @@ try {
   const countBefore = await evaluate(sid, 'state.page.components.length');
   await drag(sid, await pos(sid, pal('panel')), await pos(sid, `document.querySelector('aside.side')`));
   await sleep(300);
-  yes('dropping on the Settings side adds nothing', (await evaluate(sid, 'state.page.components.length')) === countBefore);
+  yes('dropping on the Look side adds nothing', (await evaluate(sid, 'state.page.components.length')) === countBefore);
   await click(sid, await pos(sid, pal('button')), 2);
   yes('double-clicking a palette item adds it below the rest', await untilNode(() => at('button1') === '[1,19,5,1]'), at('button1'));
 
@@ -726,31 +726,86 @@ try {
   await click(sid, await pos(sid, box('label1')));
   yes('a click inside the selected panel selects what is there', await selectedIs('label1'), await settingsFor());
 
-  // Settings: double-click goes to the text; typing changes the page.
+  // The door to a part's inside, against a stand-in for the inside canvas (builder/inside/canvas.js)
+  // that notes every call made to it. Its Esc listener sits on the body, so it runs before the
+  // builder's own key handler, as the canvas's (loaded first) would.
+  const STAND_IN = `(() => { const v = { calls: [], id: null,
+    open(id) { this.calls.push('open:' + id); this.id = id; document.body.classList.add('inside-open'); },
+    close() { const id = this.id; this.calls.push('close:' + id); this.id = null; document.body.classList.remove('inside-open'); if (window.insideClosed) window.insideClosed(id); },
+    isOpen() { return this.id; },
+    refresh() { this.calls.push('refresh:' + this.id); },
+    stepRan(ev) { this.calls.push('step:' + ev.phase + ':' + ev.from + ':' + ((ev.step && ev.step.node) || '')); } };
+    document.body.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && v.id) v.close(); });
+    window.InsideView = v; return true; })()`;
+  await evaluate(sid, STAND_IN);
+  const doorCalls = () => evaluate(sid, `InsideView.calls.filter((c) => !c.startsWith('step:')).join(' ')`);
+  const doorIs = (want) => until(sid, `InsideView.calls.filter((c) => !c.startsWith('step:')).join(' ') === ${JSON.stringify(want)}`);
   await click(sid, await pos(sid, box('label1')), 2);
-  yes('double-clicking a component puts the cursor in its text', await until(sid, `document.activeElement?.dataset.main === '1' && document.activeElement.value === 'Label'`));
-  await typeText(sid, 'Name shows here');
-  yes('typing there changes the page at once, and saves it', (await until(sid, `${q('[data-id="label1"]')}.textContent === 'Name shows here'`)) && (await untilNode(() => comp('label1').text === 'Name shows here')), comp('label1')?.text);
+  yes('double-clicking a part on the stage goes inside it', (await doorIs('open:label1')) && (await evaluate(sid, `document.body.classList.contains('inside-open')`)), await doorCalls());
+  await press(sid, 'Escape');
+  yes('Esc while inside is the canvas\'s: it goes back out, and the part stays selected', (await doorIs('open:label1 close:label1')) && (await selectedIs('label1')), `${await doorCalls()} / ${await settingsFor()}`);
+  await press(sid, 'Enter');
+  yes('Enter on the selected part goes inside it', await doorIs('open:label1 close:label1 open:label1'), await doorCalls());
+  await press(sid, 'Backspace');
+  await press(sid, 'ArrowRight');
+  await sleep(300);
+  yes('...and while inside, Delete and the arrows leave the outside alone', at('label1') === '[3,5,6,1]' && (await evaluate(sid, `!!state.page.components.find((c) => c.id === 'label1')`)), at('label1'));
+  await evaluate(sid, 'InsideView.close(), true');
+  await click(sid, await pos(sid, `document.querySelector('#props .look-head .go-inside')`));
+  yes('the Go inside button at the top of the Look tab goes inside', await doorIs('open:label1 close:label1 open:label1 close:label1 open:label1'), await doorCalls());
+  await evaluate(sid, 'InsideView.close(), InsideView.calls = [], true');
 
-  // Wire the button: a call, with the text box's value in its address.
-  await click(sid, await pos(sid, box('button1')));
-  yes('clicking the button selects it', await selectedIs('button1'), await settingsFor());
-  await evaluate(sid, `(() => { const s = [...document.querySelectorAll('#props select')].find((x) => x.options[0]?.textContent === '+ Add a step ▾'); s.value = 'request'; s.dispatchEvent(new Event('change')); return true; })()`);
-  yes('+ Add a step: Call an API adds a request, and its unfinished address shows as a problem', await until(sid, `document.querySelectorAll('#props .step').length === 1 && ${byId('selProblems')}.textContent.includes('has no site')`), await evaluate(sid, `${byId('selProblems')}?.textContent`));
-  const urlInput = `document.querySelector('#props .step textarea.url')`;
-  await click(sid, await pos(sid, urlInput));
-  await evaluate(sid, `${urlInput}.select(), true`);
-  await typeText(sid, `${A}/api/user/`);
+  // Look: the text is typed in the Look tab, and typing changes the page.
+  await click(sid, await pos(sid, `document.querySelector('#props [data-main]')`));
+  await evaluate(sid, 'document.activeElement.select(), true');
+  await typeText(sid, 'Name shows here');
+  yes('typing in the Look tab changes the page at once, and saves it', (await until(sid, `${q('[data-id="label1"]')}.textContent === 'Name shows here'`)) && (await untilNode(() => comp('label1').text === 'Name shows here')), comp('label1')?.text);
   // Insert value: a menu of what there is, each with what it holds; a click writes the braces.
   const menuRow = (path) => `document.querySelector('#valmenu .valrow[data-insert=${JSON.stringify(path)}]')`;
   await evaluate(sid, `${q('[data-id="text1"] input')}.value = 'carol', ${q('[data-id="text1"] input')}.dispatchEvent(new Event('input', { bubbles: true })), true`);
-  await click(sid, await pos(sid, `document.querySelector('#props .step .insert-btn')`));
+  await click(sid, await pos(sid, `document.querySelector('#props .insert-btn')`));
   yes('Insert value opens a menu that shows each part with what it holds now', await until(sid, `!!${menuRow('text1')} && ${menuRow('text1')}.querySelector('.desc').textContent === 'Text box: "carol"' && !!${menuRow('today')}`),
     await evaluate(sid, `[...document.querySelectorAll('#valmenu .valrow')].map((r) => r.dataset.insert + '=' + r.querySelector('.desc').textContent).join(' | ').slice(0, 300)`));
-  await click(sid, await pos(sid, menuRow('text1')));
+  await press(sid, 'Escape');
+  await until(sid, `!document.getElementById('valmenu')`);
   await evaluate(sid, `${q('[data-id="text1"] input')}.value = '', ${q('[data-id="text1"] input')}.dispatchEvent(new Event('input', { bubbles: true })), true`);
-  yes('Insert value puts {{text1}} into the address', (await until(sid, `${urlInput}.value === ${JSON.stringify(`${A}/api/user/{{text1}}`)}`)) && (await untilNode(() => comp('button1').onClick[0].url === `${A}/api/user/{{text1}}`)), comp('button1')?.onClick?.[0]?.url);
-  yes('...the problem goes, and the test area asks for text1', await until(sid, `${byId('selProblems')}.textContent === '' && !!document.querySelector('#props [data-test-value="text1"]')`));
+
+  // Wire the button from inside, as the canvas does (window.applyInside): a call with the text
+  // box's value in its address, its answer into the label, and an If on its status.
+  await click(sid, await pos(sid, box('button1')));
+  yes('clicking the button selects it', await selectedIs('button1'), await settingsFor());
+  yes('a part with nothing inside shows Go inside with no count', await until(sid, `!!document.querySelector('#props .go-inside') && document.querySelector('#props .go-inside .inside-count').hidden && !document.querySelector('#overlay .ov-box[data-id="button1"] .ov-inside')`));
+  const wireButton = `(() => { let g = Inside.insideOf(byId('button1')); const add = (kind, props, x, y) => { g = Inside.addNode(g, kind, { props, x, y }); return g.nodes[g.nodes.length - 1].id; };
+    const call = add('request', { url: ${JSON.stringify(`${A}/api/user/{{text1}}`)} }, 320, 80);
+    const put = add('set', { target: 'label1' }, 580, 80);
+    const check = add('if', { op: 'lt', right: '400' }, 840, 80);
+    const done = add('status', { text: 'Done' }, 1100, 40);
+    const stop = add('stop', {}, 1100, 200);
+    g = Inside.connect(g, ['@self', 'clicked'], [call, 'run']);
+    g = Inside.connect(g, [call, 'done'], [put, 'run']);
+    g = Inside.connect(g, [put, 'done'], [check, 'run']);
+    g = Inside.connect(g, [check, 'yes'], [done, 'run']);
+    g = Inside.connect(g, [check, 'no'], [stop, 'run']);
+    g = Inside.connect(g, [call, 'json.name'], [put, 'value']);
+    g = Inside.connect(g, [call, 'status'], [check, 'left']);
+    applyInside('button1', g); return true; })()`;
+  await evaluate(sid, wireButton);
+  const doList = () => (comp('button1')?.onClick || []).map((st) => st.do).join(',');
+  yes('window.applyInside puts the inside in and saves its compiled steps', await untilNode(() => doList() === 'request,set,if' && comp('button1').inside.nodes.length === 5 && comp('button1').onClick[0].url === `${A}/api/user/{{text1}}`), JSON.stringify(comp('button1')?.onClick));
+  yes('...the Look tab shows no step editor for it, and Go inside counts what is inside', await until(sid, `document.querySelector('#props .go-inside .inside-count').textContent === '5' && !document.querySelector('#props .go-inside .inside-count').hidden
+    && !document.querySelector('#props .step, #props select.add, #props .event') && !document.getElementById('props').textContent.includes('When clicked')`),
+    await evaluate(sid, `document.getElementById('props').textContent.slice(0, 300)`));
+  yes('...and the part shows a violet mark with the count on the stage', await until(sid, `document.querySelector('#overlay .ov-box[data-id="button1"] .ov-inside')?.textContent === '5'`));
+  await click(sid, await pos(sid, byId('modeRun')));
+  yes('...but not in Run mode', await until(sid, `!document.querySelector('#overlay .ov-inside')`));
+  await click(sid, await pos(sid, byId('modeDesign')));
+  await until(sid, `${byId('sbMode')}.textContent === 'DESIGN'`);
+  await evaluate(sid, 'InsideView.open("button1"), true');
+  await press(sid, 'z', { meta: true });
+  yes('an undo while inside takes the edit back and draws the inside again', (await untilNode(() => doList() === '')) && (await doorIs('open:button1 refresh:button1')), `${doList()} / ${await doorCalls()}`);
+  await press(sid, 'z', { meta: true, shift: true });
+  yes('...and a redo too', (await untilNode(() => doList() === 'request,set,if')) && (await doorIs('open:button1 refresh:button1 refresh:button1')), `${doList()} / ${await doorCalls()}`);
+  await evaluate(sid, 'InsideView.close(), InsideView.calls = [], true');
 
   // Rename the text box: the call follows.
   await click(sid, await pos(sid, box('text1')));
@@ -761,45 +816,9 @@ try {
   await typeText(sid, 'alias');
   await press(sid, 'Enter');
   yes('renaming text1 to alias renames it in the call too', await untilNode(() => comp('alias') && !comp('text1') && comp('button1').onClick[0].url === `${A}/api/user/{{alias}}`), JSON.stringify(comp('button1')?.onClick));
-
-  // Test the call, click a field of the answer, add the step.
+  yes('...and the Enter that ends the Id box doesn\'t go inside', !(await evaluate(sid, 'InsideView.isOpen()')) && (await doorCalls()) === '', await doorCalls());
   await click(sid, await pos(sid, box('button1')));
   await selectedIs('button1');
-  const tv = `document.querySelector('#props [data-test-value="alias"]')`;
-  await click(sid, await pos(sid, tv));
-  await typeText(sid, 'carol');
-  yes('what is typed for the test goes into the page\'s text box', await until(sid, `${q('[data-id="alias"] input')}.value === 'carol'`));
-  await click(sid, await pos(sid, `[...document.querySelectorAll('#props button')].find((x) => x.textContent === 'Test this call')`));
-  yes('Test this call makes the call and shows the answer', (await until(sid, `(document.querySelector('#props .tested .good')?.textContent || '').startsWith('200 from ') && !!document.querySelector('#props .tree')`)) && bridgeCalls.includes(`GET ${A}/api/user/carol`), bridgeCalls.slice(-2).join(' | '));
-  await click(sid, await pos(sid, `[...document.querySelectorAll('#props .tree .k')].find((k) => k.textContent === 'name')`));
-  yes('clicking a field of the answer offers to put it into the label', await until(sid, `document.querySelector('#props .pickbar code')?.textContent === 'response.json.name' && document.querySelector('#props .pickbar select').value === 'label1'`));
-  await click(sid, await pos(sid, `[...document.querySelectorAll('#props .pickbar button')].find((x) => x.textContent === 'Add step')`));
-  yes('Add step puts response.json.name into label1, after the call', await untilNode(() => JSON.stringify(comp('button1').onClick[1]) === JSON.stringify({ do: 'set', target: 'label1', from: 'response.json.name' })), JSON.stringify(comp('button1')?.onClick));
-
-  // An If step, with a step in Then and one in Otherwise.
-  await evaluate(sid, `(() => { const s = document.querySelector('#props .event > select.add'); s.value = 'if'; s.dispatchEvent(new Event('change')); return true; })()`);
-  const ifBox = `[...document.querySelectorAll('#props .step')].find((b) => b.querySelector('.head b').textContent.includes('If'))`;
-  yes('+ Add a step: If adds a box with Then and Otherwise inside', await until(sid, `!!${ifBox} && [...${ifBox}.querySelectorAll('.inner-label')].map((l) => l.textContent).join('/') === 'Then/Otherwise'`));
-  await click(sid, await pos(sid, `${ifBox}.querySelector('input[type=text]')`));
-  await typeText(sid, '{{response.status}}');
-  await evaluate(sid, `(() => { const s = [...${ifBox}.querySelectorAll('select')].find((x) => [...x.options].some((o) => o.textContent === 'is more than')); s.value = 'lt'; s.dispatchEvent(new Event('change')); return true; })()`);
-  await until(sid, `${ifBox}.querySelectorAll('input[type=text]').length >= 2`);
-  await click(sid, await pos(sid, `${ifBox}.querySelectorAll('input[type=text]')[1]`));
-  await typeText(sid, '400');
-  await evaluate(sid, `(() => { const s = ${ifBox}.querySelectorAll('.inner')[0].querySelector('select.add'); s.value = 'status'; s.dispatchEvent(new Event('change')); return true; })()`);
-  await until(sid, `${ifBox}.querySelectorAll('.inner')[0].querySelectorAll('.step').length === 1`);
-  await evaluate(sid, `(() => { const s = ${ifBox}.querySelectorAll('.inner')[1].querySelector('select.add'); s.value = 'stop'; s.dispatchEvent(new Event('change')); return true; })()`);
-  const wantIf = { do: 'if', left: '{{response.status}}', op: 'lt', right: '400', then: [{ do: 'status', text: 'Done' }], else: [{ do: 'stop' }] };
-  yes('...and it is saved with its steps inside', await untilNode(() => JSON.stringify(comp('button1').onClick[2]) === JSON.stringify(wantIf)), JSON.stringify(comp('button1')?.onClick?.[2]));
-  await click(sid, await pos(sid, `${ifBox}.querySelector('.insert-btn')`));
-  yes('the Insert value menu offers the tested call\'s answer, with its fields to click through', await until(sid, `!!${menuRow('response')} && ${menuRow('response')}.querySelector('.desc').textContent === "a call's answer (200)" && !!${menuRow('response')}.querySelector('.more')`),
-    await evaluate(sid, `[...document.querySelectorAll('#valmenu .valrow')].map((r) => r.dataset.insert + '=' + r.querySelector('.desc').textContent).join(' | ').slice(0, 300)`));
-  await click(sid, await pos(sid, `${menuRow('response')}.querySelector('.more')`));
-  await click(sid, await pos(sid, `[...document.querySelectorAll('#valmenu .valtree .k')].find((k) => k.textContent === 'json')`));
-  yes('...and clicking a field writes its whole path for you', await untilNode(() => comp('button1').onClick[2].left === '{{response.status}}{{response.json}}') && (await evaluate(sid, `!document.getElementById('valmenu')`)), comp('button1')?.onClick?.[2]?.left);
-  await evaluate(sid, `(() => { const i = ${ifBox}.querySelector('input[type=text]'); i.value = '{{response.status}}'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-  await untilNode(() => comp('button1').onClick[2].left === '{{response.status}}');
-
   // A shortcut, recorded by pressing it in the Shortcut box.
   await click(sid, await pos(sid, `document.querySelector('#props input.keybox')`));
   await press(sid, 'l', { alt: true });
@@ -829,6 +848,13 @@ try {
   yes('Clear look takes it off again', (await untilNode(() => comp('label1').look === undefined)) && (await until(sid, `getComputedStyle(${q('[data-id="label1"]')}).backgroundColor === 'rgba(0, 0, 0, 0)'`)), await css('label1', 'backgroundColor'));
   await press(sid, 'Escape');
   await until(sid, `document.querySelector('#props h2')?.textContent === 'Page'`);
+  yes('the page\'s settings have no step lists, and their own Go inside', await until(sid, `!!document.querySelector('#props .look-head .go-inside[data-owner="@page"]') && !document.querySelector('#props .step, #props select.add, #props .event')
+    && !document.getElementById('props').textContent.includes('When the page opens')`), await evaluate(sid, `JSON.stringify({ open: InsideView.isOpen(), sel: state.selected })`));
+  await evaluate(sid, 'InsideView.calls = [], true');
+  await click(sid, await pos(sid, `document.querySelector('#props .go-inside[data-owner="@page"]')`));
+  yes('...which goes inside the page', await doorIs('open:@page'), await doorCalls());
+  await evaluate(sid, 'InsideView.close(), true');
+  yes('...and coming back out draws the page\'s settings again', await until(sid, `document.querySelector('#props h2')?.textContent === 'Page' && InsideView.calls.join(' ') === 'open:@page close:@page'`));
   await pick(0, '#00aa55');
   await pick(1, '#fdf6e3');
   await evaluate(sid, `(() => { const s = [...${lookEl}.querySelectorAll('select')].find((x) => [...x.options].some((o) => o.value === 'serif')); s.value = 'serif'; s.dispatchEvent(new Event('change')); return true; })()`);
@@ -866,7 +892,9 @@ try {
   d.components.find((c) => c.id === 'frame').title = 'Made on disk';
   fs.writeFileSync(dt, JSON.stringify(d, null, 2) + '\n');
   yes('a change on disk shows up at once', await until(sid, `${q('[data-id="frame"] .bn-titlebar')}.textContent === 'Made on disk'`));
-  await click(sid, await pos(sid, box('label1')), 2);
+  await click(sid, await pos(sid, box('label1')));
+  await selectedIs('label1');
+  await click(sid, await pos(sid, `document.querySelector('#props [data-main]')`));
   await until(sid, `document.activeElement?.dataset.main === '1'`);
   await evaluate(sid, `(() => { const i = document.activeElement; i.setSelectionRange(i.value.length, i.value.length); return true; })()`);
   await typeText(sid, ' (mine)');
@@ -900,8 +928,9 @@ try {
   await press(sid, 'Escape');
   await click(sid, await pos(sid, box('button1')));
   await selectedIs('button1');
-  await evaluate(sid, `(() => { const s = document.querySelector('#props .event > select.add'); s.value = 'request-rec'; s.dispatchEvent(new Event('change')); return true; })()`);
-  yes('+ Add a step: Call an API from a recording opens the recording window', await until(sid, `!${byId('recDialog')}.hidden`));
+  // The recording window stays in the builder for the inside's Call an API: opened here by hand.
+  await evaluate(sid, `(recordingDialog((e) => { window.__rec = recordedCall(e); }), true)`);
+  yes('the recording window opens', await until(sid, `!${byId('recDialog')}.hidden`));
   const { result: recInput } = await send('Runtime.evaluate', { expression: byId('recFile') }, sid);
   const { node: recNode } = await send('DOM.describeNode', { objectId: recInput.objectId }, sid);
   await send('DOM.setFileInputFiles', { files: [recFile], backendNodeId: recNode.backendNodeId }, sid);
@@ -909,11 +938,11 @@ try {
   yes('...it lists the calls, without pictures, measuring and pre-flight calls, and repeats once', await until(sid, `${recRows}.length === 2 && ${recRows}[0].includes('api/me ×2') && ${recRows}[1].includes('api/find Find')`),
     JSON.stringify(await evaluate(sid, recRows)));
   await click(sid, await pos(sid, `[...document.querySelectorAll('#recList .recrow')].find((r) => r.textContent.includes('Find'))`));
-  const lastStep = () => { const l = comp('button1').onClick; return JSON.stringify(l[l.length - 1]); };
-  yes('picking a call makes it the step, without the browser\'s own headers', await untilNode(() => lastStep() === JSON.stringify({ do: 'request', method: 'POST', url: `${A}/api/find`,
-    headers: { 'x-csrf-token': 'tok123', 'content-type': 'application/json' }, body: { operationName: 'Find', q: 'zed' } })), lastStep());
-  yes('...its recorded answer shows, ready to click', await until(sid, `${byId('recDialog')}.hidden && [...document.querySelectorAll('#props .tested .good')].some((g) => g.textContent.includes('recorded from')) && [...document.querySelectorAll('#props .tree .k')].some((k) => k.textContent === 'people')`));
-  yes('...and the token header is pointed out', await until(sid, `${byId('sbMsg')}.textContent.includes('x-csrf-token header holds a value from that visit')`), await evaluate(sid, `${byId('sbMsg')}.textContent`));
+  const recGot = await until(sid, `window.__rec && JSON.stringify(window.__rec)`);
+  const rec = recGot ? JSON.parse(recGot) : {};
+  yes('picking a call gives it as a step, without the browser\'s own headers, with its recorded answer and its token header', !!rec.step && JSON.stringify(rec.step) === JSON.stringify({ do: 'request', method: 'POST', url: `${A}/api/find`,
+    headers: { 'x-csrf-token': 'tok123', 'content-type': 'application/json' }, body: { operationName: 'Find', q: 'zed' } }) && JSON.stringify(rec.answer.json) === '{"people":[{"name":"zed"}]}' && rec.tokens.join() === 'x-csrf-token'
+    && (await evaluate(sid, `${byId('recDialog')}.hidden`)), recGot);
 
   // Guides: the page's outline and middle lines, and the Page width box.
   const GD = (sel) => `document.querySelector('#guides ${sel}')`;
@@ -949,43 +978,24 @@ try {
   await click(sid, await pos(sid, byId('modeDesign')));
   await until(sid, `!${byId('guides')}.hidden`);
 
-  // Notes: on a part (under its title) and on a step (the ✎ in its title).
+  // A note on a part (under its title).
   await click(sid, await pos(sid, `document.querySelector('#props > textarea.note')`));
   await typeText(sid, 'Says hello');
   yes('a part\'s note box saves its note', await untilNode(() => comp('button1').note === 'Says hello'), comp('button1')?.note);
-  await click(sid, await pos(sid, `document.querySelector('#props .step .head .pencil')`));
-  await typeText(sid, 'First, the call');
-  yes('...and a step\'s ✎ adds a note to that step', await untilNode(() => comp('button1').onClick[0].note === 'First, the call'), JSON.stringify(comp('button1')?.onClick?.[0]));
-  yes('...which keeps the step working and the page free of problems', (await evaluate(sid, `${byId('selProblems')}.textContent`)) === '' && comp('button1').onClick[0].do === 'request');
 
-  // A Run JavaScript step: write it, test it, use a field of what it returned.
-  await evaluate(sid, `(() => { const s = document.querySelector('#props .event > select.add'); s.value = 'code'; s.dispatchEvent(new Event('change')); return true; })()`);
-  const codeBox = `document.querySelector('#props .step textarea.code')`;
-  yes('+ Add a step: Run JavaScript adds a code box with a starting line', await until(sid, `!!${codeBox} && ${codeBox}.value.includes('return input;')`));
-  await click(sid, await pos(sid, codeBox));
-  await evaluate(sid, `${codeBox}.select(), true`);
-  await typeText(sid, 'return (;');
-  yes('a mistake in the code shows under the box', await until(sid, `[...document.querySelectorAll('#props .step .err')].some((e) => !e.hidden && e.textContent.startsWith('JavaScript: line 1:'))`), await evaluate(sid, `[...document.querySelectorAll('#props .step .err')].map((e) => e.textContent).join('|')`));
-  await evaluate(sid, `${codeBox}.select(), true`);
-  await typeText(sid, 'return { up: String(input).toUpperCase(), n: values.alias.length };');
-  yes('...and goes when the code reads', await until(sid, `[...document.querySelectorAll('#props .step .err')].every((e) => e.hidden)`));
-  const giveIt = `[...document.querySelectorAll('#props .step')].pop().querySelector('input[type=text]')`;
-  await click(sid, await pos(sid, giveIt));
-  await typeText(sid, '{{alias}}');
-  await untilNode(() => { const l = comp('button1').onClick; return l[l.length - 1].input === '{{alias}}'; });
-  // Its name is changed without selecting the part again: the test must use the step as it is now.
-  const keepAs = `[...[...document.querySelectorAll('#props .step')].pop().querySelectorAll('.sf')].find((r) => r.querySelector('label')?.textContent === 'Keep it as').querySelector('input')`;
-  await click(sid, await pos(sid, keepAs));
-  await evaluate(sid, `${keepAs}.select(), true`);
-  await typeText(sid, 'made');
-  await untilNode(() => { const l = comp('button1').onClick; return l[l.length - 1].as === 'made'; });
-  await click(sid, await pos(sid, `[...document.querySelectorAll('#props button')].find((x) => x.textContent === 'Test this code')`));
-  yes('Test this code runs it with the page\'s values and shows what it returned', await until(sid, `[...document.querySelectorAll('#props .tested .good')].some((g) => g.textContent === 'It returned an object with 2 field(s), kept as made') && [...document.querySelectorAll('#props .tree .k')].some((k) => k.textContent === 'up')`),
-    await evaluate(sid, `[...document.querySelectorAll('#props .tested')].pop().textContent.slice(0, 200)`));
-  await click(sid, await pos(sid, `[...document.querySelectorAll('#props .tree .k')].find((k) => k.textContent === 'up')`));
-  await until(sid, `[...document.querySelectorAll('#props .pickbar code')].some((c) => c.textContent === 'made.up')`);
-  await click(sid, await pos(sid, `[...document.querySelectorAll('#props .pickbar')].find((b) => !b.hidden && b.querySelector('code')?.textContent === 'made.up').querySelector('button')`));
-  yes('...a field of it becomes a step, like a call\'s answer', await untilNode(() => lastStep() === JSON.stringify({ do: 'set', target: 'label1', from: 'made.up' })), lastStep());
+  // A Script inside, after the If: what it returns goes into the label.
+  await evaluate(sid, `(() => { let g = Inside.insideOf(byId('button1'));
+    g = Inside.addNode(g, 'code', { x: 1100, y: 320, props: { code: 'return { up: String(input).toUpperCase(), n: values.alias.length };', input: '{{alias}}', as: 'made' } });
+    const code = g.nodes[g.nodes.length - 1].id;
+    g = Inside.addNode(g, 'set', { x: 1360, y: 320, props: { target: 'label1' } });
+    const put = g.nodes[g.nodes.length - 1].id;
+    g = Inside.connect(g, [g.nodes.find((n) => n.kind === 'if').id, 'done'], [code, 'run']);
+    g = Inside.connect(g, [code, 'done'], [put, 'run']);
+    g = Inside.connect(g, [code, 'result.up'], [put, 'value']);
+    applyInside('button1', g); return true; })()`);
+  const lastStep = () => { const l = comp('button1').onClick; return JSON.stringify(Object.fromEntries(Object.entries(l[l.length - 1]).filter(([k]) => k !== 'node').sort())); };
+  yes('a Script and a Put into a part added inside come out as the last steps', await untilNode(() => doList() === 'request,set,if,code,set' && lastStep() === JSON.stringify({ do: 'set', target: 'label1', value: '{{made.up}}' })), `${doList()} ${lastStep()}`);
+  yes('...which keeps the page free of problems', await until(sid, `${byId('selProblems')}.textContent === ''`), await evaluate(sid, `${byId('selProblems')}.textContent`));
   // Wires: what goes where, for the selected part by default.
   const wire = (from, to, kind) => `document.querySelector('#wires path.w.${kind}[data-from="${from}"][data-to="${to}"]')`;
   yes('wires show where the selected button gets its values and where its steps put things', await until(sid, `!${byId('wires')}.hidden && !!${wire('alias', 'button1', 'in')} && !!${wire('button1', 'label1', 'out')}
@@ -1010,10 +1020,11 @@ try {
   await click(sid, await pos(sid, q('[data-id="button1"]')));
   yes('in Run mode the button runs the code and shows its result', await until(sid, `${q('[data-id="label1"]')}.textContent === 'ERIN'`), `${await evaluate(sid, `${q('[data-id="label1"]')}.textContent`)} / ${await evaluate(sid, `${q('[data-id="status"]')}.textContent.slice(0, 300)`)} / ${lastStep()}`);
   yes('...its wires light up while its steps run', await until(sid, `window.__lit.includes('alias>button1:in') && window.__lit.includes('button1>label1:out')`), JSON.stringify(await evaluate(sid, 'window.__lit')));
-  yes('...and each step says how it last ran, with what it gave', await until(sid, `(() => { const steps = [...document.querySelectorAll('#props .event > .steps > .step, #props .step')];
-      const code = steps.find((b) => b.querySelector('textarea.code'));
-      return !!code && code.querySelector('.lastrun.ok')?.textContent.includes('made = {"up":"ERIN","n":4}') && steps.filter((b) => b.querySelector(':scope > .lastrun.ok')).length >= 4; })()`),
-    await evaluate(sid, `[...document.querySelectorAll('#props .lastrun')].map((l) => l.textContent).join(' | ').slice(0, 400)`));
+  yes('...and the builder keeps how each step last ran, with what it gave', await until(sid, `(() => { const mine = [...state.lastRuns].filter(([k]) => k.startsWith('button1|')).map(([, r]) => r);
+      return mine.length >= 5 && mine.every((r) => r.ok) && mine.some((r) => (r.value || '').includes('made = {"up":"ERIN","n":4}')); })()`),
+    await evaluate(sid, `JSON.stringify([...state.lastRuns].filter(([k]) => k.startsWith('button1|')).map(([, r]) => r.value)).slice(0, 400)`));
+  yes('...and the inside hears each step start and end, by its component', await until(sid, `['n1', 'n2', 'n3', 'n4', 'n6', 'n7'].every((n) => InsideView.calls.includes('step:start:button1:' + n) && InsideView.calls.includes('step:end:button1:' + n))`),
+    await evaluate(sid, `InsideView.calls.filter((c) => c.startsWith('step:')).slice(0, 14).join(' ')`));
   await click(sid, await pos(sid, byId('modeDesign')));
   // A library, added from a file in the page's settings.
   await press(sid, 'Escape');
@@ -1135,8 +1146,8 @@ try {
   fs.writeFileSync(os, JSON.stringify(more, null, 2) + '\n');
   yes('the builder shows the new site steps', await until(sid, `state.page.components.some((c) => c.id === 'tools')`));
   // On a site page, Insert value offers the pieces of the page's address by what they are.
-  await evaluate(sid, `select('tools'), true`);
-  await click(sid, await pos(sid, `document.querySelector('#props .step .insert-btn')`));
+  await evaluate(sid, `select('outlbl'), true`);
+  await click(sid, await pos(sid, `document.querySelector('#props .insert-btn')`));
   yes('on a site page, Insert value lists the pieces of the page\'s address: clicking "carol" writes {{site.parts[2]}}', await until(sid, `!!${menuRow('site.parts[2]')} && ${menuRow('site.parts[2]')}.querySelector('.main').textContent === 'carol'
     && ${menuRow('site.parts[2]')}.querySelector('.desc').textContent === 'the 3rd piece of the address' && ${menuRow('site.parts[0]')}.querySelector('.main').textContent === 'site'`),
     await evaluate(sid, `[...document.querySelectorAll('#valmenu .valrow')].slice(0, 6).map((r) => r.dataset.insert + '=' + r.querySelector('.main').textContent).join(' | ')`));
@@ -1148,11 +1159,10 @@ try {
   const site2 = await openTab(`${A}/site/users/carol`, { inject: gmShim() + bridgeText, bindings: gmBindings(() => {}) });
   gmTabs.add(site2.sid);
   await until(sid, `${byId('sbMsg')}.textContent.startsWith('Designing on')`);
-  await evaluate(sid, `select('tools'), true`);
-  await click(sid, await pos(sid, `[...document.querySelectorAll('#props .step button')].find((b) => b.textContent === 'Pick on the site')`));
+  await evaluate(sid, `select('tools'), (pickOnSite((found) => { window.__picked = found; say('Picked ' + found.selector + '.'); }), true)`);
   await until(site2.sid, `!${'document.querySelector(\'[data-banana-designer]\').shadowRoot.querySelector(\'.pick\')'}.hidden`);
   await click(site2.sid, await pos(site2.sid, `document.querySelector('h1.name')`));
-  yes('Pick on the site: a click on the site gives the step its selector', await until(sid, `${byId('sbMsg')}.textContent === 'Picked h1.name ("carol").' && document.querySelector('#props .step input.mono').value === 'h1.name'`),
+  yes('Pick on the site (kept for the inside): a click on the site gives back its selector', await until(sid, `${byId('sbMsg')}.textContent === 'Picked h1.name.' && window.__picked && window.__picked.selector === 'h1.name'`),
     await evaluate(sid, `${byId('sbMsg')}.textContent`));
   await click(site2.sid, await pos(site2.sid, `[...document.querySelector('[data-banana-designer]').shadowRoot.querySelectorAll('.bar button')].find((b) => b.textContent === 'Done')`));
   await until(sid, `${byId('designSite')}.textContent === 'Design on the site'`);
@@ -1244,7 +1254,7 @@ try {
     && (await sleep(1200), !fs.existsSync(path.join(tmp, `pages/${openBefore}.json`))) && (await evaluate(sid, `${byId('sbMsg')}.textContent`)).startsWith('Deleted '),
     `${await evaluate(sid, 'state.name')} / ${await evaluate(sid, `${byId('sbMsg')}.textContent`)}`);
 
-  // ======== A6: smaller things in Settings, on a page that lives on this server's practice site ========
+  // ======== A6: smaller things in the Look tab, on a page that lives on this server's practice site ========
   {
     const fixFile = path.join(tmp, 'pages/fix-test.json');
     const fixStart = { title: 'Fix test', host: BUILDER, path: '/banana/fix-test', theme: 'light', grid: 24, version: '0.0.0', components: [
@@ -1255,88 +1265,12 @@ try {
     ] };
     fs.writeFileSync(fixFile, JSON.stringify(fixStart, null, 2) + '\n');
     const fixPage = () => JSON.parse(fs.readFileSync(fixFile, 'utf8'));
-    const fixSteps = () => fixPage().components.find((c) => c.id === 'go').onClick || [];
-    const stepIs = (n, want) => untilNode(() => JSON.stringify(fixSteps()[n]) === JSON.stringify(want));
     await until(sid, `!!document.querySelector('#pageList li[data-name="fix-test"]')`);
     await evaluate(sid, `(openPage('fix-test'), true)`);
     await until(sid, `state.name === 'fix-test' && !!${S} && ${S}.querySelectorAll('.bn-c').length === 4 && ${byId('sbMode')}.textContent === 'DESIGN'`);
     const pickPart = async (id) => { await evaluate(sid, `(select(${JSON.stringify(id)}), true)`); await until(sid, `document.querySelector('#props h2')?.firstChild?.textContent === ${JSON.stringify(id)}`); };
-    const addStep = (kind) => evaluate(sid, `(() => { const s = document.querySelector('#props .event > select.add'); s.value = ${JSON.stringify(kind)}; s.dispatchEvent(new Event('change')); return true; })()`);
-    const stepBox = (n) => `document.querySelectorAll('#props .event > .step')[${n}]`;
-    const either = (n, key) => `${stepBox(n)}.querySelector('input[data-either="${key}"]')`;
-    const setBox = (expr, text) => evaluate(sid, `(() => { const i = ${expr}; i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
     const runGo = async () => { await click(sid, await pos(sid, byId('modeRun'))); await until(sid, `${byId('sbMode')}.textContent === 'RUN'`); await click(sid, await pos(sid, q('[data-id="go"]'))); };
     const toDesign = async () => { await click(sid, await pos(sid, byId('modeDesign'))); await until(sid, `${byId('sbMode')}.textContent === 'DESIGN'`); };
-
-    // ---- From and Or text: two ways to give one value ----
-    await pickPart('go');
-    await addStep('set');
-    await until(sid, `!!${either(0, 'value')}`);
-    await evaluate(sid, `(() => { const s = ${stepBox(0)}.querySelector('select'); s.value = 'out'; s.dispatchEvent(new Event('change')); return true; })()`);
-    yes('a new "Put a value into a component" step starts with From filled in', (await stepIs(0, { do: 'set', target: 'out', from: 'response.json' })) && (await evaluate(sid, `${either(0, 'from')}.value`)) === 'response.json', JSON.stringify(fixSteps()[0]));
-    await click(sid, await pos(sid, either(0, 'value')));
-    await typeText(sid, 'Hello');
-    yes('typing in Or text empties From, in the page and on screen', (await stepIs(0, { do: 'set', target: 'out', value: 'Hello' })) && (await evaluate(sid, `${either(0, 'from')}.value`)) === '', `${JSON.stringify(fixSteps()[0])} / From box: ${await evaluate(sid, `${either(0, 'from')}.value`)}`);
-    await click(sid, await pos(sid, either(0, 'from')));
-    await typeText(sid, 'name');
-    yes('...and typing in From empties Or text', (await stepIs(0, { do: 'set', target: 'out', from: 'name' })) && (await evaluate(sid, `${either(0, 'value')}.value`)) === '', `${JSON.stringify(fixSteps()[0])} / Or text box: ${await evaluate(sid, `${either(0, 'value')}.value`)}`);
-    await click(sid, await pos(sid, `${stepBox(0)}.querySelector('.insert-btn')`));
-    await until(sid, `!!document.querySelector('#valmenu .valrow[data-insert="name"]')`);
-    await click(sid, await pos(sid, `document.querySelector('#valmenu .valrow[data-insert="name"]')`));
-    yes('...Insert value into Or text empties From too', (await stepIs(0, { do: 'set', target: 'out', value: '{{name}}' })) && (await evaluate(sid, `${either(0, 'from')}.value`)) === '', `${JSON.stringify(fixSteps()[0])} / From box: ${await evaluate(sid, `${either(0, 'from')}.value`)}`);
-    await runGo();
-    yes('...the step now puts the text there', await until(sid, `${q('[data-id="out"]')}.textContent === 'Maya'`), await evaluate(sid, `${q('[data-id="out"]')}.textContent`));
-    await toDesign();
-    await setBox(either(0, 'value'), '');
-    yes('both boxes empty means an empty text, and the page has no problem', (await stepIs(0, { do: 'set', target: 'out', value: '' })) && (await until(sid, `${byId('selProblems')}.textContent === '' && ${byId('sbProblems')}.textContent === 'NO PROBLEMS'`)),
-      `${JSON.stringify(fixSteps()[0])} / ${await evaluate(sid, `${byId('sbProblems')}.title`)}`);
-    await runGo();
-    yes('...which clears the component when the step runs', await until(sid, `${q('[data-id="out"]')}.textContent === ''`), await evaluate(sid, `${q('[data-id="out"]')}.textContent`));
-    await toDesign();
-    await setBox(either(0, 'from'), 'name');
-    await setBox(either(0, 'from'), '');
-    yes('...and emptying From leaves an empty text too', await stepIs(0, { do: 'set', target: 'out', value: '' }), JSON.stringify(fixSteps()[0]));
-    await addStep('copy');
-    await addStep('download');
-    await until(sid, `!!${either(2, 'value')}`);
-    await setBox(either(1, 'value'), 'abc');
-    await setBox(either(2, 'value'), 'x,y');
-    yes('Copy and Download follow the same rule', (await stepIs(1, { do: 'copy', value: 'abc' })) && (await stepIs(2, { do: 'download', name: 'data.csv', format: 'csv', value: 'x,y' }))
-      && (await evaluate(sid, `${either(1, 'from')}.value + '|' + ${either(2, 'from')}.value`)) === '|', JSON.stringify(fixSteps().slice(1)));
-
-    // ---- moving a step into and out of an If or a For each ----
-    const headBtn = (stepExpr, label) => `[...${stepExpr}.querySelectorAll(':scope > .head button')].find((x) => x.textContent === ${JSON.stringify(label)})`;
-    const innerStep = (n, list, k = 0) => `${stepBox(n)}.querySelectorAll(':scope > .inner')[${list}].querySelectorAll(':scope > .steps > .step')[${k}]`;
-    const said = { do: 'status', text: 'Done' };
-    const ifNow = () => { const st = fixSteps()[3] || {}; return JSON.stringify([st.do, st.then, st.else, fixSteps().length]); };
-    await addStep('if');
-    await addStep('status');
-    await until(sid, `document.querySelectorAll('#props .event > .step').length === 5`);
-    yes('a step right under an If has a button to move into it, and other steps have none', (await evaluate(sid, `!!${headBtn(stepBox(4), '⇥')} && ${headBtn(stepBox(4), '⇥')}.title === 'Move into the If or For each above' && !${headBtn(stepBox(1), '⇥')} && !${headBtn(stepBox(4), '⇤')}`)));
-    await click(sid, await pos(sid, headBtn(stepBox(4), '⇥')));
-    yes('⇥ moves the step to the end of the If\'s Then steps', await untilNode(() => ifNow() === JSON.stringify(['if', [said], [], 4])), ifNow());
-    await until(sid, `!!${innerStep(3, 0)}`);
-    yes('the last step of Then can go down into Otherwise', (await evaluate(sid, `${headBtn(innerStep(3, 0), '▼')}.title === 'Move down, into Otherwise' && !${headBtn(innerStep(3, 0), '▼')}.disabled && ${headBtn(innerStep(3, 0), '▲')}.disabled`)));
-    await click(sid, await pos(sid, headBtn(innerStep(3, 0), '▼')));
-    yes('...▼ there moves it to the top of Otherwise', await untilNode(() => ifNow() === JSON.stringify(['if', [], [said], 4])), ifNow());
-    await until(sid, `!!${innerStep(3, 1)}`);
-    yes('the first step of Otherwise can go up into Then', (await evaluate(sid, `${headBtn(innerStep(3, 1), '▲')}.title === 'Move up, into Then' && !${headBtn(innerStep(3, 1), '▲')}.disabled`)));
-    await click(sid, await pos(sid, headBtn(innerStep(3, 1), '▲')));
-    yes('...▲ there moves it to the end of Then', await untilNode(() => ifNow() === JSON.stringify(['if', [said], [], 4])), ifNow());
-    await until(sid, `!!${innerStep(3, 0)}`);
-    yes('a step inside an If has a button to move out', (await evaluate(sid, `${headBtn(innerStep(3, 0), '⇤')}.title === 'Move out, to after the If'`)));
-    await click(sid, await pos(sid, headBtn(innerStep(3, 0), '⇤')));
-    yes('⇤ moves it to right after the If', await untilNode(() => ifNow() === JSON.stringify(['if', [], [], 5]) && JSON.stringify(fixSteps()[4]) === JSON.stringify(said)), JSON.stringify(fixSteps().slice(3)));
-    await click(sid, await pos(sid, byId('undo')));
-    yes('...and Undo puts it back inside', await untilNode(() => ifNow() === JSON.stringify(['if', [said], [], 4])), ifNow());
-    await addStep('each');
-    await addStep('stop');
-    await until(sid, `document.querySelectorAll('#props .event > .step').length === 6 && !!${headBtn(stepBox(5), '⇥')}`);
-    await click(sid, await pos(sid, headBtn(stepBox(5), '⇥')));
-    yes('⇥ under a For each moves the step into its steps', await untilNode(() => JSON.stringify(fixSteps()[4].steps) === JSON.stringify([{ do: 'stop' }]) && fixSteps().length === 5), JSON.stringify(fixSteps().slice(4)));
-    await until(sid, `!!${innerStep(4, 0)}`);
-    yes('...and ⇤ there says For each and moves it back out', (await evaluate(sid, `${headBtn(innerStep(4, 0), '⇤')}.title === 'Move out, to after the For each' && ${headBtn(innerStep(4, 0), '▼')}.disabled`))
-      && (await click(sid, await pos(sid, headBtn(innerStep(4, 0), '⇤'))), await untilNode(() => JSON.stringify(fixSteps()[4].steps) === '[]' && JSON.stringify(fixSteps()[5]) === JSON.stringify({ do: 'stop' }))), JSON.stringify(fixSteps().slice(4)));
 
     // ---- the page's title opens the page's settings ----
     await pickPart('go');
@@ -1347,7 +1281,7 @@ try {
     await pickPart('go');
     await evaluate(sid, `(switchTab('json'), true)`);
     await click(sid, await pos(sid, byId('previewTitle')));
-    yes('...also from another tab: the Settings tab comes forward', await until(sid, `document.querySelector('#props h2')?.textContent === 'Page' && !document.querySelector('.tab[data-tab="props"]').hidden && document.querySelector('.tab[data-tab="json"]').hidden`));
+    yes('...also from another tab: the Look tab comes forward', await until(sid, `document.querySelector('#props h2')?.textContent === 'Page' && !document.querySelector('.tab[data-tab="props"]').hidden && document.querySelector('.tab[data-tab="json"]').hidden`));
 
     // ---- a page sees only the libraries it lists ----
     const capBtn = { id: 'cap', type: 'button', text: 'Cap', x: 14, y: 0, w: 4, h: 1, onClick: [{ do: 'code', code: 'return wordtools.titleCase(values.name + " chen");', as: 'made' }, { do: 'set', target: 'out', from: 'made' }] };
@@ -1429,34 +1363,12 @@ try {
     await sleep(900);
     yes('...and a distance below 0 is marked and not saved', (await evaluate(sid, `${placeRow('Down')}.querySelector('input').classList.contains('bad')`)) && placeNow().top === 8, JSON.stringify(placeNow()));
 
-    // ---- a call from a recording: the page's own site is left out of the address, and the token message stands alone ----
+    // ---- a call from a recording: the page's own site is left out of the address ----
     await evaluate(sid, `(openPage('fix-test'), true)`);
     await until(sid, `state.name === 'fix-test' && !!${q('[data-id="go"]')}`);
-    await pickPart('go');
-    const fixRec = path.join(tmp, 'fix-visit.json');
-    fs.writeFileSync(fixRec, JSON.stringify({ recorder: 'kiro', network: [
-      { method: 'GET', url: `${BUILDER}/practice/api/people?team=atlas`, resourceType: 'Fetch', status: 200, mimeType: 'application/json', requestHeaders: { Cookie: 'a=b', 'x-practice-token': 'tok-1' }, responseBody: '[]' },
-      { method: 'GET', url: `${A}/api/user/zed`, resourceType: 'Fetch', status: 200, mimeType: 'application/json', responseBody: '{}' },
-    ] }));
-    await send('DOM.enable', {}, sid);
-    const fromRec = async (words) => {
-      await addStep('request-rec');
-      await until(sid, `!${byId('recDialog')}.hidden`);
-      const { result: input } = await send('Runtime.evaluate', { expression: byId('recFile') }, sid);
-      const { node: inputNode } = await send('DOM.describeNode', { objectId: input.objectId }, sid);
-      await send('DOM.setFileInputFiles', { files: [fixRec], backendNodeId: inputNode.backendNodeId }, sid);
-      const rowExpr = `[...document.querySelectorAll('#recList .recrow')].find((r) => r.textContent.includes(${JSON.stringify(words)}))`;
-      await until(sid, `!!${rowExpr}`);
-      await click(sid, await pos(sid, rowExpr));
-      await until(sid, `${byId('recDialog')}.hidden`);
-    };
-    const lastFix = () => JSON.stringify(fixSteps()[fixSteps().length - 1]);
-    await fromRec('practice/api/people');
-    yes('a recorded call to the page\'s own site becomes a step without the site in its address', await untilNode(() => lastFix() === JSON.stringify({ do: 'request', method: 'GET', url: '/practice/api/people?team=atlas', headers: { 'x-practice-token': 'tok-1' } })), lastFix());
-    const recSaid = await evaluate(sid, `${byId('sbMsg')}.textContent`);
-    yes('...and the message about its token header says what to do, without pointing at an example', recSaid === 'Copied GET /practice/api/people?team=atlas from the recording. Its x-practice-token header holds a value from that visit; such values change, so add a call before this one that fetches it, tick "Fetch once, then reuse" on it, and use its answer in this header.', recSaid);
-    await fromRec('api/user/zed');
-    yes('...while a recorded call to another site keeps its whole address', await untilNode(() => lastFix() === JSON.stringify({ do: 'request', method: 'GET', url: `${A}/api/user/zed` })), lastFix());
+    const recUrls = await evaluate(sid, `JSON.stringify([${JSON.stringify({ method: 'GET', url: `${BUILDER}/practice/api/people?team=atlas`, status: 200, responseBody: '[]' })}, ${JSON.stringify({ method: 'GET', url: `${A}/api/user/zed`, status: 200, responseBody: '{}' })}].map((e) => recordedCall(e).step.url))`);
+    yes('a recorded call to the page\'s own site loses the site from its address, one to another site keeps it', recUrls === JSON.stringify(['/practice/api/people?team=atlas', `${A}/api/user/zed`]), recUrls);
+
 
     // ---- Help: Bring back the Factory presets ----
     const fp = preset(90, 'api', BUILDER);
