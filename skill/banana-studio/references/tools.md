@@ -165,7 +165,7 @@ Runs the logic tests, the inside model's tests, the server's tests and the brows
 node tools/install-skill.js --to <the agent's skills folder>
 ```
 
-Copies this skill into `<that folder>/banana-studio` and writes `project-path.txt` beside `SKILL.md`, holding the path of the Banana Studio folder. Always give `--to`: without it the script uses one agent's own folder. Run it again after the skill changes. The skill is plain files: copying the folder by hand works the same.
+Copies this skill into `<that folder>/banana-studio` and writes `project-path.txt` beside `SKILL.md`, holding the path of the Banana Studio folder. Always give `--to`: without it the script changes nothing and prints how to use it. Run it again after the skill changes. The skill is plain files: copying the folder by hand works the same.
 
 ## On Linux
 
