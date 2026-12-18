@@ -14,8 +14,8 @@
     <span class="sep"></span>
     <button id="newPage" title="Make a new page">New</button>
     <span class="group">
-      <button id="undo" class="icon" title="Undo (⌘Z)" disabled>↶</button>
-      <button id="redo" class="icon" title="Redo (⌘⇧Z)" disabled>↷</button>
+      <button id="undo" class="icon" title="Undo (Ctrl+Z)" disabled>↶</button>
+      <button id="redo" class="icon" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>
     </span>
     <span class="sep"></span>
     <span class="seg">
@@ -24,7 +24,7 @@
     </span>
     <label class="check"><input type="checkbox" id="showGrid" checked> Grid</label>
     <label class="check" title="A thin outline of the page with a line through its middle each way. A line lights up when the selected part is centered on it."><input type="checkbox" id="showGuides" checked> Guides</label>
-    <label class="check" title="Wires show what goes where: blue brings a value into a part, orange is a step putting something into a part, purple dashes run another button. In Run mode a wire lights up while its step runs.">Wires
+    <label class="check" title="Wires show which part reads another part's value. What a part does is wired inside it (Go inside). In Run mode a wire lights up while it is used.">Wires
       <select id="wiresMode"><option value="off">Off</option><option value="selected">Selected part</option><option value="all">All</option></select></label>
     <span class="grow"></span>
     <a id="bridge" class="pill off" href="/bridge/banana-bridge.user.js" target="_blank" rel="noopener">Bridge: checking...</a>
@@ -47,7 +47,7 @@
     <div class="splitter v" data-split="left" title="Drag to resize. Double-click to reset."></div>
 
     <section class="center">
-      <div class="title"><span id="previewTitle" class="strong" title="The page's settings">No page</span><span id="previewUrl" class="dim"></span><span class="grow"></span><span id="wireLegend" class="wire-legend" hidden><i class="in"></i>value in<i class="out"></i>puts into<i class="run"></i>runs</span><span id="coords" class="dim mono"></span></div>
+      <div class="title"><span id="previewTitle" class="strong" title="The page's settings">No page</span><span id="previewUrl" class="dim"></span><span class="grow"></span><span id="wireLegend" class="wire-legend" hidden><i class="in"></i>reads the value of</span><span id="coords" class="dim mono"></span></div>
       <div id="siteBar" class="sitebar" hidden></div>
       <div id="banner" class="banner" hidden></div>
       <div id="stageScroll" class="stage-scroll">
