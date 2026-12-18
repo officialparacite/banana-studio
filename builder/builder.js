@@ -82,7 +82,7 @@ const state = {
   conflict: false,  // the file changed on disk while there were unsaved edits: wait for the user
   lookClip: null,   // a look copied with Copy look
   opening: null,    // the page the user is opening, until it shows
-  code: {},         // the page's own JavaScript (its Run JavaScript steps) as functions, loaded from the server
+  code: {},         // the page's own JavaScript (its Script components, compiled to code steps) as functions, loaded from the server
   libs: [],         // the library files in libs/
   lastRuns: new Map(), // how each step last ran (Run mode, tests), by owner and step text
 };
@@ -924,18 +924,17 @@ function drawWires() {
   $('wireLegend').hidden = mode === 'off' || !state.page;
   host.hidden = mode === 'off' || !state.page;
   if (host.hidden) return;
-  let edges = Banana.flows(state.page).map((e) => ({ ...e, from: e.from === '@page' ? PAGE_ID : e.from, to: e.to === '@page' ? PAGE_ID : e.to }));
+  // Only between parts, where one reads the other's value: what a part does is drawn inside it.
+  let edges = Banana.flows(state.page).filter((e) => e.kind === 'in' && e.from !== '@page' && e.to !== '@page' && byId(e.from) && byId(e.to));
   const sel = state.selected;
   if (mode === 'selected') edges = sel ? edges.filter((e) => e.from === sel || e.to === sel) : [];
   if (!edges.length) return;
-  const pagePoint = { left: 4, top: 2, width: 52, height: 18 };
-  if (edges.some((e) => e.from === PAGE_ID || e.to === PAGE_ID)) host.append(el('div', 'wire-page', '▶ page'));
-  const rect = (id) => (id === PAGE_ID ? pagePoint : byId(id) ? rectOf(byId(id)) : null);
+  const rect = (id) => (byId(id) ? rectOf(byId(id)) : null);
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('width', '1');
   svg.setAttribute('height', '1');
   const defs = document.createElementNS(SVG_NS, 'defs');
-  for (const [kind, color] of [['in', '#2f6bff'], ['out', '#f08c00'], ['run', '#8b5cf6']]) {
+  for (const [kind, color] of [['in', '#2f6bff']]) {
     const m = document.createElementNS(SVG_NS, 'marker');
     Object.entries({ id: `arrow-${kind}`, viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }).forEach(([k, v]) => m.setAttribute(k, v));
     const tip = document.createElementNS(SVG_NS, 'path');
@@ -998,10 +997,10 @@ function drawWires() {
     // A value coming in is named halfway along; what a step puts in is named near where it lands,
     // so the labels of one button's many outputs don't pile up.
     // A second wire between the same two parts gets its label a little further along.
-    const t = Math.min(0.85, Math.max(0.15, (e.kind === 'out' ? 0.78 : 0.5) + (n % 2 ? -0.22 : 0.22) * Math.ceil(n / 2)));
+    const t = Math.min(0.85, Math.max(0.15, 0.5 + (n % 2 ? -0.22 : 0.22) * Math.ceil(n / 2)));
     const u = 1 - t;
     const mid = { x: u * u * u * p1.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * p2.x, y: u * u * u * p1.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * p2.y };
-    const words = e.kind === 'run' ? 'runs' : e.name || (e.kind === 'out' ? 'puts into' : '');
+    const words = e.name || '';
     const label = el('div', `wire-label ${e.kind}${faint ? ' faint' : ''}`, words);
     // On a short wire the label would cover the parts' own text: it sits just above the wire instead.
     const short = Math.hypot(p2.x - p1.x, p2.y - p1.y) < 110;
@@ -1010,7 +1009,7 @@ function drawWires() {
     label.dataset.from = e.from;
     label.dataset.to = e.to;
     label.dataset.kind = e.kind;
-    label.title = e.kind === 'in' ? `${e.from === PAGE_ID ? 'The page' : e.from} gives ${e.name} to ${e.to === PAGE_ID ? 'the page' : e.to}` : e.kind === 'out' ? `A step of ${e.from === PAGE_ID ? 'the page' : e.from} puts ${e.name || 'something'} into ${e.to}` : `A step of ${e.from === PAGE_ID ? 'the page' : e.from} runs ${e.to}`;
+    label.title = `${e.to} reads ${e.name} from ${e.from}`;
     host.append(label);
   }
   host.prepend(svg);
@@ -1047,8 +1046,6 @@ function lightWires(owner, st, on, failed) {
   if (host.hidden) return;
   const mine = [...host.querySelectorAll('path.w, .wire-label')].filter((w) => {
     const d = w.dataset;
-    if (d.from === owner && d.kind === 'out') return f.writes.has(d.to);
-    if (d.from === owner && d.kind === 'run') return f.runs.has(d.to);
     if (d.to === owner && d.kind === 'in') return String(d.names || w.textContent).split(', ').some((n) => f.reads.has(n));
     return false;
   });
@@ -2262,7 +2259,7 @@ function renderPageProps(box) {
   head.append(el('h2', '', 'Page'), el('span', 'grow'), goInsideButton(PAGE_ID, p));
   box.append(head);
   box.append(noteBox(p.note, (v) => change((q) => { if (v.trim()) q.note = v; else delete q.note; }, { merge: 'note:page', props: false }), 'Note: what this page is for (optional)'));
-  box.append(el('div', 'hint', 'Drag components from the left onto the page. Click one to set it up here. Drag its edges to resize it. Delete removes it, arrow keys move it (Shift+arrows resize), ⌘D duplicates, ⌘Z undoes. Run (top) lets you use the page.'));
+  box.append(el('div', 'hint', 'Drag components from the left onto the page. Click one to set its look here; double-click it (or Go inside) to wire what it does. Drag its edges to resize it. Delete removes it, arrow keys move it (Shift+arrows resize), Ctrl+D duplicates, Ctrl+Z undoes. Run (top) lets you use the page.'));
   const top = (key, label, hint, kind) => field(label, textInput(p[key], (v, input) => {
     if (kind === 'number') {
       const n = Number(v);
@@ -2334,7 +2331,7 @@ function renderPageProps(box) {
 function librariesSection() {
   const wrap = el('div', 'libs');
   wrap.append(el('h3', '', 'Libraries'));
-  wrap.append(el('div', 'hint', 'JavaScript files your Run JavaScript steps can use, like dayjs. A library is copied into this project once (the libs folder), and each export carries its own copy.'));
+  wrap.append(el('div', 'hint', 'JavaScript files the Script components inside this page can use, like dayjs. A library is copied into this project once (the libs folder), and each export carries its own copy.'));
   const mine = Array.isArray(state.page.libraries) ? state.page.libraries : [];
   const setLibs = (fn) => change((q) => {
     const next = fn(Array.isArray(q.libraries) ? [...q.libraries] : []);
@@ -2677,20 +2674,15 @@ function help() {
 <p>The <b>Factory</b> group in the Pages list holds the ready-made pages that come with Banana Studio. They are yours: change them, copy from them, or delete them.</p>
 <p><button id="factoryRestore" type="button">Bring back the Factory presets</button> puts back the ones you deleted and leaves the rest alone.</p>
 <h3>Making a page</h3>
-<p>Click <b>New</b>, then drag components from the left onto the grid (double-click one to add it below the rest). Drag a component to move it, drag its edges or corners to resize it. Moving a panel or group box takes along what's inside it. Click a component to set it up in the <b>Settings</b> tab; double-click it to type its text. Click empty space to set up the page itself (its title, and the site and address it lives at). When a panel covers the whole page, click the page's title above it, or press Esc.</p>
-<p>Keys in Design mode: Delete removes, arrows move, Shift+arrows resize, ⌘D duplicates, ⌘Z / ⌘⇧Z undo and redo, Esc unselects.</p>
+<p>Click <b>New</b>, then drag components from the left onto the grid (double-click one to add it below the rest). Drag a component to move it, drag its edges or corners to resize it. Moving a panel or group box takes along what's inside it. Click a component to set its look in the <b>Look</b> tab; double-click it to go inside. Click empty space to set up the page itself (its title, and the site and address it lives at). When a panel covers the whole page, click the page's title above it, or press Esc.</p>
+<p>Keys in Design mode: Enter goes inside the selected part, Delete removes, arrows move, Shift+arrows resize, Ctrl+D duplicates, Ctrl+Z / Ctrl+Shift+Z undo and redo, Esc unselects.</p>
 <p><b>Guides</b> (top) outlines the page on the grid with a line through its middle each way; a line lights up when the selected part is centered on it. <b>Page width</b> in the page's settings makes the page wider than its parts. The exported page sits in the middle of the window.</p>
 <p>Components are in groups on the left; click a group's name to fold it, or type in <b>Find a component</b>. Drag the thin lines between the columns (and under the page list) to resize them; double-click a line to put it back.</p>
-<h3>Making a button do something</h3>
-<p>Select the button, then under <b>When clicked</b> pick <b>+ Add a step</b>. <b>Call an API</b> makes a call; type its address and use <b>Insert value</b> to put a value into it: the menu shows every value with what it holds now (parts, kept values, tested answers with their fields, and on a site page the pieces of the page's address), and a click writes the braces for you. Under the call, type a value to test with and click <b>Test this call</b>: the answer shows as a tree. Click a field, pick the component it should go into, and click <b>Add step</b>.</p>
-<p>In <b>Put a value into a component</b>, <b>Copy to the clipboard</b> and <b>Download as a file</b>, <b>From</b> (a path, like <code>response.json.items</code>) and <b>Or text</b> are two ways to give one value: filling one empties the other. Leave both empty to put an empty text, which clears the component.</p>
-<p>Text boxes also have <b>When Enter is pressed</b>; dropdowns and checkboxes <b>When changed</b>; tables <b>When a row is clicked</b> (the row is <code>{{table1.selected}}</code>).</p>
-<h3>Logic</h3>
-<p><b>If</b> compares a value with another (is, isn't, is more than, contains, is empty...) and runs its <b>Then</b> or <b>Otherwise</b> steps. <b>For each</b> runs its steps once per item of a list, with <code>{{item}}</code> as the current one; a text counts as a list of lines, so <code>{{text1}}</code> with one alias per line works. <b>Keep a value</b> stores a value under a name, like a running total. <b>Add a row to a table</b>, <b>Wait</b>, <b>Ask "Are you sure?"</b> and <b>Stop here</b> do what they say.</p>
-<h3>Your own JavaScript</h3>
-<p><b>+ Add a step</b> → <b>Run JavaScript</b> runs your code. It gets <code>input</code> (the <b>Give it</b> value), <code>values</code>, <code>get('path')</code>, <code>set('id', value)</code>, <code>await request(url or { method, url, headers, body })</code>, <code>log()</code>, <code>await wait(seconds)</code>, <code>site</code> and <code>row</code>. What it returns is kept under <b>Keep it as</b>. <b>Test this code</b> runs it now. Libraries (in the page's settings) add files like dayjs; each export carries its own copy.</p>
+<h3>Making a part do something</h3>
+<p>The <b>Look</b> tab only sets how a part looks. What it does lives inside it: select it and click <b>Go inside ›</b>, double-click it, or press Enter. Inside, components such as Call an API, If, Join text or Script are wired the way the values flow, from the part's own events (a button's <b>clicked</b>) to what happens next. The page has its own inside too (when it opens, and its timer), from <b>Go inside ›</b> in the page's settings.</p>
+<p>The count beside Go inside, and the violet mark on a part in Design mode, say how many components are inside. A setting pinned inside shows under <b>Pinned</b> in the Look tab, so it can be changed without going in; a value that comes over a wire shows as a colored pill. A text that a wire inside writes shows read-only, marked <b>from inside</b>.</p>
 <h3>Wires</h3>
-<p><b>Wires</b> (top) draws what goes where: blue brings a value into a part, orange is a step putting something into a part, purple dashes run another button. In Run mode a wire lights up while its step runs, and each step says how it last ran.</p>
+<p><b>Wires</b> (top) draws, between the parts on the page, which part reads another's value (a label that shows a text box's value). In Run mode a wire lights up while it is used.</p>
 <h3>Pictures that need your sign-in</h3>
 <p>Some sites only give a picture (a badge photo) to their own pages. When a picture is refused, it is fetched through Tampermonkey with your sign-in instead, by itself: through the bridge here, and through Tampermonkey's own request feature on the exported page.</p>
 <h3>Trying it</h3>
@@ -2702,7 +2694,7 @@ function help() {
 <h3>Parts on an existing site</h3>
 <p>Click <b>New</b> and pick <b>On an existing site</b>, with the address of one of its pages. <b>Design on the site</b> opens that page in its own tab with a small Banana box: drag a component from it onto the site. <b>In the page</b> puts it next to what you drop it on (before it, after it, or inside it); <b>Floating</b> hangs it over that spot and moves with it; <b>On screen</b> keeps it in the same spot of the window. Drop onto one of your panels to put it inside. Click a part there to set it up here; changes show in both tabs. Its settings also say where it sits, under <b>On the site</b>: for a part In the page, <b>Next to</b> holds the CSS selector of the site element (you can type one instead of dragging), and for one that stays on screen, <b>Across</b> and <b>Down</b> set its distance in pixels from an edge of the window. <b>Runs on</b> in the page settings says which addresses get the parts.</p>
 <h3>Notes, groups and deleting</h3>
-<p>Every part, every step (the ✎ in its title) and the page itself can carry a <b>note</b>: plain words for whoever reads it later. In the Pages list, drag a page onto a group's name or onto <b>+ New group</b>; click a group to fold it, double-click to rename it. The ✕ on a page's row deletes it (its file goes to <code>pages/.trash</code>).</p>
+<p>Every part, every component inside and the page itself can carry a <b>note</b>: plain words for whoever reads it later. In the Pages list, drag a page onto a group's name or onto <b>+ New group</b>; click a group to fold it, double-click to rename it. The ✕ on a page's row deletes it (its file goes to <code>pages/.trash</code>).</p>
 <h3>Saving and sharing</h3>
 <p>Every change is saved to <code>pages/&lt;name&gt;.json</code> by itself. Kiro can edit that file too, and the builder shows the change at once. If the file changes while you have an edit that isn't saved yet, a yellow strip asks which to keep. <b>Export</b> writes the userscript to install or share.</p>`;
   $('factoryRestore').addEventListener('click', async () => {

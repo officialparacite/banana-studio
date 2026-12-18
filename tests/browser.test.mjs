@@ -415,6 +415,9 @@ try {
       buttonFont: getComputedStyle(${q('.bn-button')}).fontFamily, textFont: getComputedStyle(${q('.bn-root')}).fontFamily };
   })()`);
   yes('the Look tab shows first; JSON, Export and Help stay hidden', (await evaluate(sid, `document.querySelector('.tabs button[data-tab="props"]').textContent`)) === 'Look' && shown.props && !shown.json && !shown.exportTab && !shown.help, JSON.stringify({ props: shown.props, json: shown.json, exportTab: shown.exportTab, help: shown.help }));
+  const words = await evaluate(sid, `({ help: ${byId('helpText')}.textContent, undo: ${byId('undo')}.title, redo: ${byId('redo')}.title, hint: document.querySelector('#props > .hint')?.textContent || '', wires: document.querySelector('label.check select#wiresMode').parentElement.title })`);
+  yes('Help and the hints name the keys with Ctrl, and no ⌘', !/⌘/.test(JSON.stringify(words)) && words.help.includes('Ctrl+D duplicates') && words.undo === 'Undo (Ctrl+Z)' && words.redo === 'Redo (Ctrl+Shift+Z)' && words.hint.includes('Ctrl+Z undoes'), JSON.stringify(words).slice(0, 300));
+  yes('Help says logic lives inside each part, and no longer describes steps', words.help.includes('Go inside ›') && words.help.includes('What it does lives inside it') && !/Add a step|When clicked|Run JavaScript/.test(words.help) && !/step/.test(words.wires), words.help.slice(0, 200));
   yes('the "changed on disk" strip and the install links stay hidden', !shown.banner && !shown.install && !shown.openPage, JSON.stringify({ banner: shown.banner, install: shown.install, openPage: shown.openPage }));
   yes('the components are in groups', shown.palette === 'Layout:panel,groupbox,divider | Inputs:textbox,dropdown,checkbox,date,file | Actions:button,link | Display:label,badge,progress,image,table,json,status', shown.palette);
   yes('Design mode: the grid shows, and every component has a box to grab', shown.grid && shown.boxes === testPage.components.length, `grid ${shown.grid}, ${shown.boxes} boxes`);
@@ -716,6 +719,10 @@ try {
   yes('⌘Z brings it back', (await untilNode(() => at('button2') === '[12,4,8,3]')) && (await until(sid, `!!${box('button2')}`)));
   await press(sid, 'z', { meta: true, shift: true });
   yes('⌘⇧Z deletes it again', await untilNode(() => at('button2') === 'none'), at('button2'));
+  await press(sid, 'z', { ctrl: true });
+  yes('Ctrl+Z works the same', await untilNode(() => at('button2') === '[12,4,8,3]'), at('button2'));
+  await press(sid, 'z', { ctrl: true, shift: true });
+  yes('...and Ctrl+Shift+Z', await untilNode(() => at('button2') === 'none'), at('button2'));
 
   // A panel carries what's inside it; a click inside a selected panel picks what's there.
   p = await cellCenter(26, 0);
@@ -998,28 +1005,31 @@ try {
   yes('...which keeps the page free of problems', await until(sid, `${byId('selProblems')}.textContent === ''`), await evaluate(sid, `${byId('selProblems')}.textContent`));
   // Wires: what goes where, for the selected part by default.
   const wire = (from, to, kind) => `document.querySelector('#wires path.w.${kind}[data-from="${from}"][data-to="${to}"]')`;
-  yes('wires show where the selected button gets its values and where its steps put things', await until(sid, `!${byId('wires')}.hidden && !!${wire('alias', 'button1', 'in')} && !!${wire('button1', 'label1', 'out')}
-    && [...document.querySelectorAll('#wires .wire-label.in')].some((l) => l.textContent === 'alias') && !${byId('wireLegend')}.hidden`),
+  yes('wires show which part the selected button reads a value from, and nothing about its steps', await until(sid, `!${byId('wires')}.hidden && !!${wire('alias', 'button1', 'in')}
+    && !document.querySelector('#wires path.w.out, #wires path.w.run, #wires .wire-page') && [...document.querySelectorAll('#wires .wire-label')].every((l) => l.classList.contains('in'))
+    && [...document.querySelectorAll('#wires .wire-label.in')].some((l) => l.textContent === 'alias') && !${byId('wireLegend')}.hidden && ${byId('wireLegend')}.textContent === 'reads the value of'`),
     await evaluate(sid, `[...document.querySelectorAll('#wires path.w')].map((p) => p.dataset.from + '>' + p.dataset.to + ':' + p.dataset.kind).join(' ')`));
-  const wireEnds = await evaluate(sid, `(() => { const p = ${wire('button1', 'label1', 'out')}; const t = p.getTotalLength(); const a = p.getPointAtLength(0), b = p.getPointAtLength(t); return [a.x, a.y, b.x, b.y]; })()`);
+  const wireEnds = await evaluate(sid, `(() => { const p = ${wire('alias', 'button1', 'in')}; const t = p.getTotalLength(); const a = p.getPointAtLength(0), b = p.getPointAtLength(t); return [a.x, a.y, b.x, b.y]; })()`);
   const rectOfPart = async (id) => evaluate(sid, `(() => { const r = rectOf(byId('${id}')); return [r.left, r.top, r.width, r.height]; })()`);
   const [bl, bt, bw, bh] = await rectOfPart('button1');
-  const [ll, lt, lw, lh] = await rectOfPart('label1');
+  const [ll, lt, lw, lh] = await rectOfPart('alias');
   const onEdge = (x, y, [l, t, w, h]) => (Math.abs(x - l) < 1 || Math.abs(x - l - w) < 1 || Math.abs(y - t) < 1 || Math.abs(y - t - h) < 1) && x >= l - 1 && x <= l + w + 1 && y >= t - 1 && y <= t + h + 1;
-  yes('...each wire runs from the edge of one part to the edge of the other', onEdge(wireEnds[0], wireEnds[1], [bl, bt, bw, bh]) && onEdge(wireEnds[2], wireEnds[3], [ll, lt, lw, lh]), JSON.stringify({ wireEnds, b: [bl, bt, bw, bh], l: [ll, lt, lw, lh] }));
+  yes('...each wire runs from the edge of one part to the edge of the other', onEdge(wireEnds[0], wireEnds[1], [ll, lt, lw, lh]) && onEdge(wireEnds[2], wireEnds[3], [bl, bt, bw, bh]), JSON.stringify({ wireEnds, b: [bl, bt, bw, bh], a: [ll, lt, lw, lh] }));
   await evaluate(sid, `(() => { const s = ${byId('wiresMode')}; s.value = 'all'; s.dispatchEvent(new Event('change')); return true; })()`);
-  yes('All shows every part\'s wires, the others faint', await until(sid, `!!${wire('frame', 'button1', 'in')} || document.querySelectorAll('#wires path.w').length > document.querySelectorAll('#wires path.w:not(.faint)').length || document.querySelectorAll('#wires path.w').length >= 2`)
-    && (await evaluate(sid, `JSON.parse(localStorage.getItem('banana:builder-ui')).wires`)) === 'all');
+  await evaluate(sid, `(change((p) => { p.components.push({ id: 'echo', type: 'label', text: 'Saw {{label1}}', x: 2, y: 22, w: 6, h: 1 }); }), true)`);
+  yes('All shows every part\'s wires, the others faint', (await until(sid, `!!${wire('alias', 'button1', 'in')} && !${wire('alias', 'button1', 'in')}.classList.contains('faint') && ${wire('label1', 'echo', 'in')}?.classList.contains('faint')`))
+    && (await evaluate(sid, `JSON.parse(localStorage.getItem('banana:builder-ui')).wires`)) === 'all', await evaluate(sid, `[...document.querySelectorAll('#wires path.w')].map((p) => p.dataset.from + '>' + p.dataset.to + ':' + p.getAttribute('class')).join(' ')`));
+  await evaluate(sid, `(change((p) => { p.components = p.components.filter((c) => c.id !== 'echo'); }), true)`);
   await evaluate(sid, `(() => { const s = ${byId('wiresMode')}; s.value = 'off'; s.dispatchEvent(new Event('change')); return true; })()`);
   yes('Off hides them', await until(sid, `${byId('wires')}.hidden && document.querySelectorAll('#wires path.w').length === 0 && ${byId('wireLegend')}.hidden`));
   await evaluate(sid, `(() => { const s = ${byId('wiresMode')}; s.value = 'selected'; s.dispatchEvent(new Event('change')); return true; })()`);
-  await until(sid, `!!${wire('button1', 'label1', 'out')}`);
+  await until(sid, `!!${wire('alias', 'button1', 'in')}`);
   await evaluate(sid, `(() => { window.__lit = []; new MutationObserver((ms) => { for (const m of ms) if (m.target.classList && m.target.classList.contains('live')) window.__lit.push(m.target.dataset.from + '>' + m.target.dataset.to + ':' + m.target.dataset.kind); })
     .observe(${byId('wires')}, { subtree: true, attributes: true, attributeFilter: ['class'] }); return true; })()`);
   await click(sid, await pos(sid, byId('modeRun')));
   await click(sid, await pos(sid, q('[data-id="button1"]')));
   yes('in Run mode the button runs the code and shows its result', await until(sid, `${q('[data-id="label1"]')}.textContent === 'ERIN'`), `${await evaluate(sid, `${q('[data-id="label1"]')}.textContent`)} / ${await evaluate(sid, `${q('[data-id="status"]')}.textContent.slice(0, 300)`)} / ${lastStep()}`);
-  yes('...its wires light up while its steps run', await until(sid, `window.__lit.includes('alias>button1:in') && window.__lit.includes('button1>label1:out')`), JSON.stringify(await evaluate(sid, 'window.__lit')));
+  yes('...its wire lights up while it is used', await until(sid, `window.__lit.includes('alias>button1:in')`), JSON.stringify(await evaluate(sid, 'window.__lit')));
   yes('...and the builder keeps how each step last ran, with what it gave', await until(sid, `(() => { const mine = [...state.lastRuns].filter(([k]) => k.startsWith('button1|')).map(([, r]) => r);
       return mine.length >= 5 && mine.every((r) => r.ok) && mine.some((r) => (r.value || '').includes('made = {"up":"ERIN","n":4}')); })()`),
     await evaluate(sid, `JSON.stringify([...state.lastRuns].filter(([k]) => k.startsWith('button1|')).map(([, r]) => r.value)).slice(0, 400)`));
