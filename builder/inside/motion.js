@@ -109,7 +109,17 @@
     requestAnimationFrame(function () { remember(); speaker(); });
     if (!moving()) return;
     var box = r.getBoundingClientRect();
-    if (lastFrom && box.width > 0 && box.height > 0) {
+    if (box.width > 0 && box.height > 0) return grow(r, box);
+    // The event came before the canvas was shown: grow it on the next frame, before it is first painted.
+    var from = lastFrom;
+    requestAnimationFrame(function () {
+      var later = r.getBoundingClientRect();
+      if (lastFrom === from && moving() && later.width > 0 && later.height > 0) grow(r, later);
+    });
+  }
+  function grow(r, box) {
+    var g = gs();
+    if (lastFrom) {
       g.fromTo(r, {
         scaleX: Math.max(0.04, lastFrom.width / box.width), scaleY: Math.max(0.04, lastFrom.height / box.height), opacity: 0.25,
         transformOrigin: (lastFrom.left + lastFrom.width / 2 - box.left) + 'px ' + (lastFrom.top + lastFrom.height / 2 - box.top) + 'px',
@@ -284,7 +294,7 @@
     if (g) g.killTweensOf(node, 'boxShadow,x');
     node.style.boxShadow = glow(RED);
     node._fxRed = setTimeout(function () {
-      if (moving()) g.to(node, { boxShadow: NO_GLOW, duration: 0.25, clearProps: 'boxShadow' });
+      if (moving()) gs().to(node, { boxShadow: NO_GLOW, duration: 0.25, clearProps: 'boxShadow' });
       else node.style.removeProperty('box-shadow');
     }, 1000);
     if (moving()) g.fromTo(node, { x: 0 }, { keyframes: { x: [0, -6, 6, -6, 6, -6, 6, 0], ease: 'none' }, duration: 0.42, overwrite: 'auto', onComplete: function () { g.set(node, { clearProps: 'transform' }); } });
@@ -374,6 +384,7 @@
     'inside:open': onOpen, 'inside:close': onClose, 'inside:node-added': onNodeAdded, 'inside:snap': onSnap,
     'inside:wire-added': onWireAdded, 'inside:wire-removed': onWireRemoved, 'inside:step': onStep, 'inside:refused': onRefused,
     'inside:changed': function () { remember(); speaker(); },
+    'inside:select': speaker, // the top strip may have been redrawn: keep the speaker button in it
   };
   Object.keys(HANDLERS).forEach(function (name) {
     document.addEventListener(name, function (ev) {
