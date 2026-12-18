@@ -1,38 +1,89 @@
 # For AI agents working on Banana Studio
 
-Read `README.md` first. In short: pages are JSON files in `pages/`, `runtime/banana.js` draws them and runs their actions, `server.js` serves the builder at http://127.0.0.1:7788, and Export writes `dist/<page>.user.js`. The user designs pages in the builder by dragging components; you can change the same pages by editing their files.
+This file is for agents that change Banana Studio itself. To build pages for a person, load the skill in `skill/banana-studio/SKILL.md` instead. Read `README.md` first.
 
-## Making or changing a page
+Linux first: the supported system is Linux with Node 20 or newer and Chromium or Google Chrome. Don't add anything that only works on another system.
 
-- Edit `pages/<name>.json` directly. The builder (if open) shows the change within a second and keeps what was typed into the page.
-  If the user has an edit there that isn't saved yet (the builder saves 600 ms after each edit), the builder asks them which to keep and saves nothing until they choose. So tell them when you've changed a page they have open.
-- The format, components and steps are in `skill/banana-studio/references/` (`components.md`, `steps.md`, `expressions.md`, `site-pages.md`, `recipes.md`). The builder's Help tab has the short version.
-- Places and sizes (`x`, `y`, `w`, `h`) are in grid cells. The page is as wide as its parts reach, or as its optional `width` (cells) when that is wider (`Banana.pageSize(page)`); a part is centered left to right when `2 * x + w` equals that width. Exported pages are centered in the window. A component inside a panel or group box is one whose box lies within it; moving the panel in the builder moves it too.
-- Check a page without a browser:
-  `node -e "const {loadRuntime}=require('./lib/export.js');const p=require('./pages/<name>.json');console.log(loadRuntime().Banana.validate(p))"`
-- In the builder, **Call an API from a recording** does this for the user: `Banana.recordingCalls(recording)` lists the useful calls and `Banana.fromRecording(call)` turns one into a request step plus its recorded answer. Use the same functions rather than copying headers by hand.
-- To find a site's calls, read a Kiro Recorder file (`~/Downloads/kiro-recordings/*.json`): its `network` list has each call's method, URL, headers and body. Some sites need an anti-forgery header: fetch it with a `"once": true` request first (the practice site has one to try: `/practice/api/token`, then `POST /practice/api/secure-search`).
-- A page's `"group"` is its group in the builder's Pages list. The tests write their own small pages (`tests/sample-pages.mjs`) into throwaway folders; they never read the user's `pages/`.
-- The practice site (`lib/practice.js`, served under `/practice`) is a made-up team directory: twelve invented people, ten tickets, pages and an API, no sign-in. Examples, presets and tests call it instead of a real site.
-- `factory/` holds the Factory presets that ship (group "Factory"; every part and step has a `"note"`; files named `factory-NN-word.json`, titles starting `NN · `). The server copies them into `pages/` on the first start; `pages/.factory.json` lists the ones already copied once (so deleted ones stay deleted), and `POST /api/factory/restore` (Help → Bring back the Factory presets) puts deleted ones back. `factory/libs/` holds libraries they use. Presets call only the practice site or made-up `example.com` addresses; `npm test` checks they validate, are fully noted and export.
-- Don't edit `dist/`. It's rewritten by every export.
-- The user's Chrome is reachable with the chrome-devtools MCP (`/cdp`): open http://127.0.0.1:7788/#<name> to see the page in the builder. **Run** (top) makes the page usable; **Test this call** (on a selected button's call) tries one call.
+## How it fits together
 
-- A `"do": "code"` step holds JavaScript in `code` (with `input`, `as`). It's a function body with `input, values, get, set, request, log, wait, site, row`. Check it with `node -e "const e=require('./lib/export.js');console.log(e.codeProblems(require('./pages/<name>.json'), e.loadRuntime().Banana))"`. A page's `libraries` names files in `libs/`.
-- `Banana.flows(page)` lists the builder's wires (`from`, `to`, `kind`: in, out or run, `name`).
+A page is one JSON file in `pages/`. It has two layers:
 
-- **Building pages for the user: load the skill** in `skill/banana-studio/SKILL.md` (installed as `banana-studio`), and check each page with `node tools/check-page.js pages/<name>.json`.
+- **Outside**: the parts people see and their look (place, size, text, color). The builder's grid and Look tab edit this.
+- **Inside** each part (and the page itself): a small graph of components, wires and pins, kept under `inside`. It says what the part does.
 
-## Changing the framework
-- When you add a component, step or field, also add its fields to `lib/check.js` (STEP_FIELDS, PART_FIELDS, PAGE_FIELDS), or the checker calls it a typo.
-- When you add a component, step, filter or code-step name, describe it in `skill/banana-studio/references/` too: `npm test` fails until the skill mentions it. Keep the skill's examples real (its skeleton is checked by the tests).
+The model compiles the inside into what the runtime runs: ordered step lists on the part's events, and `{{ }}` values in its texts. `runtime/banana.js` draws the page and runs those steps, in the builder's Run mode and in every export. Export writes `dist/<page>.user.js`.
 
-- `runtime/banana.js` must stay dependency-free and must not load code from the internet: every exported userscript embeds it. Never add `eval`/`new Function` there or in the builder: code steps run as functions written out by `lib/export.js` (`codeTable`).
-- Keep `server.js` on Node's built-in modules, listening on 127.0.0.1 only, with its Host, Origin, Sec-Fetch-Site and `X-Banana` checks. A save carries `X-Banana-Base` (a fingerprint of the text the builder loaded); keep the 409 that refuses to overwrite a file changed on disk.
-- The bridge is built by the server from `bridge/bridge-template.js` with the runtime inside (`buildBridge` in `lib/export.js`). On the builder (it has `<meta name="banana-builder">`) it must only accept messages from its own page's origin. On sites it stays idle unless a design request for that site is fresh (2 minutes) in its own Tampermonkey storage; the builder and the site tab talk only through that storage.
-- Pictures: an Image part whose direct load fails calls `opts.fetchImage(src)` (the builder: the bridge with `binary: true`; exports: `GM_xmlhttpRequest` with `responseType: 'arraybuffer'`), which returns a `data:image/...` address. The builder's calls to the page's own site carry `Referer` (the page's address) and, when not GET, `Origin`.
-- Pages on a site (`"kind": "site"`): `match` lists where they run, each top part has `place` (`in` with `anchor` + `where`, `float` with optional `anchor` + `dx`/`dy`, or `fixed` with `left`/`right`/`top`/`bottom`), and parts inside a panel are the ones whose cells lie inside it on the board. The runtime draws them with `Banana.mount(null, page, { site: true })`; `Banana.designSite` is the on-site designer.
-- The builder (`builder/`) is plain JavaScript with no build step. Files there and in `runtime/` are read from disk on each request: reload the page to see a change. Changes to `server.js` or `lib/` need a server restart.
-- A redesign of how logic is wired is in progress (the outside of a part is its look and feel; the inside is wired components). Until it lands, the step list in Settings is how steps are edited.
-- Nothing internal to anyone's employer goes into this repository: no company site names or addresses, no real people's aliases or names. Use the practice site's made-up people and `example.com`.
-- Run `npm test` after a change: logic, server, and an end-to-end run in a throwaway headless Chrome that drags, clicks and types with real input events (CDP `Input.dispatchMouseEvent`; synthetic pointer events can't take pointer capture). Inside a sandboxed agent shell the browser test already passes `--no-sandbox`.
+## Layout of the repo
+
+| Path | What |
+|---|---|
+| `server.js` | The local server at http://127.0.0.1:7788: builder files, the pages API, live updates, export, the practice site, copying the Factory presets into `pages/`. Node's own modules only. |
+| `runtime/banana.js` | The parts and the step runner. No dependencies. Every exported userscript carries a copy. |
+| `lib/export.js` | Turns a page into a userscript, and builds the bridge. |
+| `lib/check.js` | The page checker behind `tools/check-page.js`. |
+| `lib/practice.js` | The practice site under `/practice`: twelve made-up people, ten tickets, pages and an API, no sign-in. |
+| `bridge/bridge-template.js` | The bridge userscript. The server serves it with the runtime inside. |
+| `builder/index.html`, `builder.js`, `builder.css` | The outside: the palette, the grid, the Look tab with **Go inside ›** and **Pinned**, Design and Run, JSON, Export, Help. |
+| `builder/inside/model.js` | The inside model (the global `Inside`): the catalog of component kinds, the editing functions, `canConnect`, `problems`, and the compiler to steps and values. No screen, no runtime. Its API is in `docs/inside-api.md`. |
+| `builder/inside/canvas.js`, `inside.css` | The inside canvas (the global `InsideView`): nodes, dots, wires, the palette **Inside components**, the breadcrumb and legend. |
+| `builder/inside/panel.js`, `panel.css` | The inside's right panel: **Details** and **Help**, More options, Last run, Test this call, the list of problems. |
+| `builder/inside/motion.js` | Motion for the canvas. It only listens to the canvas's events and animates what the canvas drew. |
+| `builder/vendor/` | Third-party files for the builder only: GSAP 3.15.1 and MotionPathPlugin. See its `README.md`. |
+| `factory/` | The 65 Factory presets (`factory-CC-NN-slug.json`, 12 chapters). |
+| `factory/src/` | Their makers: `kit.js` (build a page with the model, check it, save it), one or two `chCC*.js` per chapter, `verify.js` (the rules every preset passes), `make.js` (runs them all). |
+| `skill/banana-studio/` | The skill for agents that build pages: `SKILL.md` and `references/`. |
+| `tools/` | `check-page.js`, `try.js`, `install-skill.js`, `try-endpoints.js`, and the skill's makers and checks (below). |
+| `tests/` | The tests (below). |
+| `docs/inside-api.md` | The model's API with examples. |
+| `pages/`, `dist/`, `libs/` | The person's own pages, exports and libraries. Not in git. Don't edit `dist/`. |
+
+## Rules
+
+- **No `eval`, no `new Function`**, no code fetched at run time, anywhere. A page's Script components run as functions the server writes out (`lib/export.js`).
+- **127.0.0.1 only.** The server listens there and keeps its `Host`, `Origin`, `Sec-Fetch-Site` and `X-Banana` checks. Don't add a route or loosen a check without being asked. A save carries `X-Banana-Base`; keep the 409 that refuses to overwrite a file changed on disk.
+- **Libraries only under `builder/vendor/`**, as local files, loaded by the builder only. `runtime/banana.js` and every export stay free of them. Each of `canvas.js`, `panel.js` and `motion.js` must still work when the others or GSAP are missing.
+- **Compile is one way.** The inside is the source; the steps and `{{ }}` texts on a part are made from it by `Inside.compile`. Never hand-edit compiled steps, in a page, a preset or a test. Change the inside (`Inside.setInside`, or the kit) and compile again. A part with old steps and no inside gets them brought in on first edit through `Inside.insideOf`, which never drops them.
+- **Presets come from their makers.** Change `factory/src/chCC*.js` and run `node factory/src/make.js`. Never edit a `factory/*.json` file by hand. A new public endpoint goes on the allowlist in `tests/factory.test.mjs` and into `tools/try-endpoints.js`.
+- **The skill can't fall behind.** When you add a part type, a component kind, a field, a filter, a problem code or a name a Script gets, run `node tools/make-skill-tables.js && node tools/run-recipes.js --write && node tools/check-skill.js`. Also add new fields to `lib/check.js`, or the checker calls them a typo.
+- **No backward-compatibility code.** This is a proof of concept: change a format outright and update every reader and test.
+- **Public repo privacy.** Nothing from anyone's employer goes in: no company names, internal sites, tools or addresses, no real people's names or aliases, no home-folder paths. Use the practice site's made-up people and `example.com`. `tools/check-skill.js` scans the skill for this; scan your own diff before a commit.
+- **Words people read** are plain and short, with no jargon and no em-dashes. Use inclusive terms (allowlist, denylist, main, primary). The screen words are fixed: Design and Run, Look, Go inside ›, Pinned, Inside components, Details and Help.
+- **Wire colors are fixed**: event violet dashed, text sky blue, number amber, yes/no green, list pale with beads, whole answer light gray. A pinned pin is white. `Inside.typeOf` gives the type.
+- Plain JavaScript, no build step. Run `node --check <file>` after each edit. Files in `builder/` and `runtime/` are read from disk on each request; a change to `server.js` or `lib/` needs a server restart.
+
+## Tests
+
+`npm test` runs every file in order. Run one file at a time while you work, and never two browser files at once. A test that needs a server starts its own on a free port, and a browser test starts its own headless browser with a throwaway profile. Tests never read the person's `pages/` and never touch a real site or the person's own browser. Set `CHROME` to the browser's path when it isn't in a usual place.
+
+| Run | What it covers |
+|---|---|
+| `node tests/logic.test.mjs` | Node, no browser. The runtime's helpers, page checks, the checker, the skill's claims (it runs `tools/check-skill.js`), export and versions. |
+| `node tests/inside.test.mjs` | Node. The inside model: the catalog, the editing functions, and the compiler. Compiled pages are checked as exact steps and by running them in the real runtime. |
+| `node tests/factory.test.mjs` | Node, no internet. Every preset passes `factory/src/verify.js`; names, groups, the intro card, what they cover, the sites they call, and that the makers write the files byte for byte. |
+| `node tests/skill-install.test.mjs` | Node, temp folders. `tools/install-skill.js` installs only where `--to` says and nowhere by default. |
+| `node tests/server.test.mjs` | The server: its safety checks, the pages API, libraries, the Factory presets, the practice site. |
+| `node tests/browser.test.mjs` | Browser. The builder's outside end to end with real mouse and key input, and an exported userscript on a stand-in site. |
+| `node tests/inside-ui.test.mjs` | Browser. The inside canvas, driven with real mouse and key input. |
+| `node tests/inside-panel.test.mjs` | Browser. The inside's right panel, over a stand-in for the canvas. |
+| `node tests/inside-motion.test.mjs` | Browser. Motion, over a stand-in canvas that sends the canvas's events. |
+| `node tests/inside-flow.test.mjs` | Browser. The whole journey with the real canvas, panel and motion together. `BANANA_SHOTS=<folder>` saves a picture of each stage. |
+
+`tests/sample-pages.mjs` holds the small pages the tests write into their temporary folders.
+
+Other checks:
+
+- `node tools/check-skill.js`: the skill names everything the product has, and every example, recipe and sample in it runs.
+- `node tools/run-recipes.js`: builds each recipe in `tools/recipes/` through the kit. `--write` remakes `references/recipes.md`.
+- `node tools/make-skill-tables.js --check`: exits 1 when a made part of the skill is out of date.
+- `npm run endpoints`: tries the presets' public endpoints live. It needs the internet, so it is not part of `npm test`.
+- `node tools/check-page.js pages/<name>.json` (`--all`, `--strict`): checks a page. `node tools/try.js "{{a + b}}" '{"a": 1, "b": 2}'` works out a value.
+
+Browser tests drive the page with real input events (CDP `Input.dispatchMouseEvent`), because made-up pointer events can't take pointer capture. In a sandboxed shell the browser tests already pass `--no-sandbox`.
+
+## Good to know
+
+- The canvas never writes the page directly. It goes through the builder's `change()`, which gives undo, saving and redrawing.
+- If the person has the page open with an edit that isn't saved yet, the builder asks which to keep when the file changes on disk. Tell them when you change a page they have open.
+- Places and sizes (`x`, `y`, `w`, `h`) are in grid cells. A part inside a panel or group box is one whose box lies within it.
+- On a page of parts on a site (`"kind": "site"`), `match` lists where it runs and each top part has a `place`.
+- The server copies presets into `pages/` on the first start. `pages/.factory.json` lists the ones copied once, so deleted ones stay deleted until **Bring back the Factory presets**.
