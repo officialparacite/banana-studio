@@ -1,5 +1,7 @@
 # 🍌 Banana Studio
 
+**New here? Start with the guide:** [Getting started](docs/getting-started.md)
+
 Build small web tools from ready-made parts (text boxes, buttons, tables, ...), wire up what they do, and export each page as one Tampermonkey userscript. The exported page runs in your browser with the sign-in you already have there, so it needs no server and no terminal.
 
 ```
