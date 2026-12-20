@@ -4,7 +4,7 @@
 //   node server.js            then open http://127.0.0.1:7788
 //
 // It shows the builder, saves pages as files in pages/, tells the builder when a page file
-// changes (so edits made by Kiro or an editor show up at once), and exports pages as
+// changes (so edits made by an agent or an editor show up at once), and exports pages as
 // userscripts into dist/. It uses Node's own modules only.
 //
 // It listens on 127.0.0.1 only, so other machines can't reach it. It also refuses requests
@@ -325,7 +325,7 @@ async function handleApi(req, res, url) {
       const text = await readBody(req);
       try { JSON.parse(text); } catch (e) { return fail(res, 400, `Not saved: the text isn't valid JSON (${e.message}).`); }
       // The builder says which text it last loaded. If the file holds something else now
-      // (Kiro or an editor changed it), it isn't overwritten: the builder asks what to keep.
+      // (an agent or an editor changed it), it isn't overwritten: the builder asks what to keep.
       const base = req.headers['x-banana-base'];
       if (base !== undefined && exists && fingerprint(fs.readFileSync(pageFile(name), 'utf8')) !== String(base)) {
         return fail(res, 409, `Not saved: pages/${name}.json changed on disk since the builder loaded it.`, { changedOnDisk: true });

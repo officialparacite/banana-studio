@@ -2629,7 +2629,7 @@ button.primary { color: #fff; background: #2f6bff; border-color: #2f6bff; }
     };
   }
 
-  // ---------- Kiro Recorder recordings ----------
+  // ---------- CDP Recorder recordings ----------
   // The calls a page made while it was recorded, without the noise (pictures, scripts, styles,
   // and the site's own measuring), and a call turned into a request step.
   const NOISE_HOSTS = /(^|\.)([\w-]*metrics?[\w-]*|[\w-]*telemetry[\w-]*|[\w-]*analytics[\w-]*|[\w-]*rum[\w-]*|[\w-]*beacon[\w-]*|[\w-]*csm[\w-]*)\./i;

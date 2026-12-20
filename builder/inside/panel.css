@@ -43,7 +43,7 @@
 .ip-btn:hover { background: #343a44; }
 .ip-btn:disabled { opacity: .6; cursor: default; }
 .ip-remove { margin-top: 8px; border-color: #7a3b3b; color: #ffb1b1; }
-.ip-testline { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.ip-testline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
 .ip-sends { color: #a3acb9; overflow-wrap: anywhere; margin: 2px 0 6px; }
 .ip-badge { display: inline-flex; align-items: center; gap: 6px; background: #2a2f38; color: #c9d1d9; border: 1px solid #343a44; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .ip-dot { width: 7px; height: 7px; border-radius: 50%; background: #7ee787; flex: none; }

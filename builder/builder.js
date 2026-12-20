@@ -2397,7 +2397,7 @@ function librariesSection() {
 
 // ---------- helpers the inside canvas may use ----------
 
-// ---------- calls from Kiro Recorder recordings ----------
+// ---------- calls from CDP Recorder recordings ----------
 
 let recPick = null;
 function recordingDialog(onPick) {
@@ -2703,7 +2703,7 @@ function help() {
 <h3>Notes, groups and deleting</h3>
 <p>Every part, every component inside and the page itself can carry a <b>note</b>: plain words for whoever reads it later. In the Pages list, drag a page onto a group's name or onto <b>+ New group</b>; click a group to fold it, double-click to rename it. The ✕ on a page's row deletes it (its file goes to <code>pages/.trash</code>).</p>
 <h3>Saving and sharing</h3>
-<p>Every change is saved to <code>pages/&lt;name&gt;.json</code> by itself. Kiro can edit that file too, and the builder shows the change at once. If the file changes while you have an edit that isn't saved yet, a yellow strip asks which to keep. <b>Export</b> writes the userscript to install or share.</p>`;
+<p>Every change is saved to <code>pages/&lt;name&gt;.json</code> by itself. An editor or an agent can edit that file too, and the builder shows the change at once. If the file changes while you have an edit that isn't saved yet, a yellow strip asks which to keep. <b>Export</b> writes the userscript to install or share.</p>`;
   $('factoryRestore').addEventListener('click', async () => {
     try {
       const r = await api('/api/factory/restore', { method: 'POST' });
@@ -2790,7 +2790,7 @@ $('recFile').addEventListener('change', async () => {
     state.recording = { name: f.name, calls: Banana.recordingCalls(rec) };
   } catch (e) {
     state.recording = { name: f.name, calls: [] };
-    say(`${f.name} isn't a Kiro Recorder recording: ${e.message}`, true);
+    say(`${f.name} isn't a CDP Recorder recording: ${e.message}`, true);
   }
   drawRecList();
 });
@@ -2816,7 +2816,7 @@ $('paletteSearch').addEventListener('input', filterPalette);
 $('paletteSearch').addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.target.value = ''; filterPalette(); ev.target.blur(); } });
 for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => switchTab(b.dataset.tab));
 
-// A page file changed on disk (Kiro or an editor saved it).
+// A page file changed on disk (an agent or an editor saved it).
 const events = new EventSource('/api/events');
 events.addEventListener('page', async (ev) => {
   const { name, exists } = JSON.parse(ev.data);

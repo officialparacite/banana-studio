@@ -597,7 +597,7 @@ try {
   yes('Design mode stops the timer', (await ticksAtDesign()) === t0, `${t0} -> ${await ticksAtDesign()}`);
   yes('back in Design mode, what the page loaded stays', await until(sid, `${byId('sbMode')}.textContent === 'DESIGN' && ${byId('stage')}.classList.contains('grid')`) && (await evaluate(sid, `${S}.querySelectorAll('[data-id="rows"] tbody tr').length`)) === 3);
 
-  // ---- A3: changes on disk (Kiro or an editor), and the JSON tab ----
+  // ---- A3: changes on disk (an agent or an editor), and the JSON tab ----
   const file = path.join(tmp, 'pages/test-page.json');
   const disk = JSON.parse(fs.readFileSync(file, 'utf8'));
   disk.components.find((c) => c.id === 'count').text = '{{rows | length}} rows (edited on disk)';
@@ -919,12 +919,12 @@ try {
   await click(sid, await pos(sid, byId('redo')));
   yes('the Redo button puts it back', await untilNode(() => comp('label1').text === 'Name shows here (mine)'), comp('label1')?.text);
 
-  // A call from a Kiro Recorder recording: the noise is left out, and the call becomes a step with its recorded answer.
+  // A call from a CDP Recorder recording: the noise is left out, and the call becomes a step with its recorded answer.
   const recFile = path.join(tmp, 'visit.json');
   const findCall = { method: 'POST', url: `${A}/api/find`, resourceType: 'Fetch', status: 200, mimeType: 'application/json',
     requestHeaders: { Cookie: 'a=b', 'User-Agent': 'x', 'sec-ch-ua': 'y', 'x-csrf-token': 'tok123', 'content-type': 'application/json' },
     requestBody: '{"operationName":"Find","q":"zed"}', responseHeaders: { 'Content-Type': 'application/json' }, responseBody: '{"people":[{"name":"zed"}]}' };
-  fs.writeFileSync(recFile, JSON.stringify({ recorder: 'kiro', network: [
+  fs.writeFileSync(recFile, JSON.stringify({ recorder: 'cdp', network: [
     { method: 'GET', url: `${A}/logo.png`, resourceType: 'Image', status: 200, mimeType: 'image/png' },
     { method: 'POST', url: 'https://metrics.example.com/1/events', resourceType: 'Fetch', status: 200 },
     { method: 'OPTIONS', url: `${A}/api/find`, resourceType: 'Other', status: 204 },
@@ -1136,7 +1136,7 @@ try {
   yes('Done closes the designer, and the builder hears it', (await until(ssid, `!document.querySelector('[data-banana-designer]')`)) && (await until(sid, `${byId('sbMsg')}.textContent === 'Done designing on the site.' && ${byId('designSite')}.textContent === 'Design on the site'`)));
   yes('the site page has no problems', await until(sid, `${byId('sbProblems')}.textContent === 'NO PROBLEMS'`), await evaluate(sid, `${byId('sbProblems')}.title`));
 
-  // Steps that work on the site, and a button in every row of its list (added to the file, as Kiro would).
+  // Steps that work on the site, and a button in every row of its list (added to the file, as an agent would).
   const more = osPage();
   more.components.push(
     { id: 'rowbtn', type: 'button', text: 'Pick {{row.cells[0]}}', x: 0, y: 30, w: 4, h: 1, place: { mode: 'in', anchor: 'table#list tr td:last-child', where: 'end', each: true },

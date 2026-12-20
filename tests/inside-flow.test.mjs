@@ -297,6 +297,39 @@ try {
   yes('...and they are gone afterwards, with no style left on the nodes', await until(`document.querySelectorAll('.in-fx').length === 0 && [...document.querySelectorAll('.in-node')].every((n) => !n.style.boxShadow && !n.style.transform && !n.style.filter)`, 5000),
     await evaluate(`JSON.stringify([document.querySelectorAll('.in-fx').length, [...document.querySelectorAll('.in-node')].map((n) => n.getAttribute('style'))])`));
   await shot('09-run-after');
+
+  // ---- From a recording: loads a CDP Recorder call into a Call an API node ----
+  const recPath = path.join(tmp, 'cdp-recording.json');
+  fs.writeFileSync(recPath, JSON.stringify({
+    recorder: 'CDP Recorder 0.1.0',
+    network: [
+      { method: 'GET', url: `${BUILDER}/logo.png`, resourceType: 'Image', status: 200, mimeType: 'image/png' },
+      {
+        method: 'POST', url: `${BUILDER}/practice/api/secure-search`, resourceType: 'Fetch', status: 200, mimeType: 'application/json',
+        requestHeaders: { Cookie: 'a=b', 'User-Agent': 'x', 'x-csrf-token': 'tok-123', 'content-type': 'application/json' },
+        requestBody: '{"q":"maya"}',
+        responseHeaders: { 'Content-Type': 'application/json' },
+        responseBody: '{"items":[{"name":"Maya Chen"}]}',
+      },
+    ],
+  }));
+  await click(await pos(`document.querySelector('.in-pitem[data-kind="request"]')`), 2);
+  await until(`InsideView.inside().nodes.length === 3 && !!${nodeQ('n3')}`);
+  await sleep(400);
+  await click(await pos(`${nodeQ('n3')}.querySelector('.in-head')`));
+  yes('From a recording button shows inside Call an API', await until(`!!document.querySelector('.in-right .ip-recbtn')`));
+  await click(await pos(`document.querySelector('.in-right .ip-recbtn')`));
+  yes('clicking From a recording opens the recording dialog', await until(`!document.getElementById('recDialog').hidden`));
+  const { result: recInput } = await send('Runtime.evaluate', { expression: `document.getElementById('recFile')` }, sid);
+  const { node: recDomNode } = await send('DOM.describeNode', { objectId: recInput.objectId }, sid);
+  await send('DOM.setFileInputFiles', { files: [recPath], backendNodeId: recDomNode.backendNodeId }, sid);
+  yes('the recording dialog lists the API call', await until(`document.querySelectorAll('#recList .recrow').length === 1 && document.querySelector('#recList .recrow').textContent.includes('secure-search')`));
+  await click(await pos(`document.querySelector('#recList .recrow')`));
+  const n3Props = await until(`(() => { const n = InsideView.inside().nodes.find((x) => x.id === 'n3'); return n && n.props.url === '/practice/api/secure-search' ? JSON.stringify(n.props) : null; })()`);
+  yes('picking a call fills method, url, headers, and body', !!n3Props && JSON.parse(n3Props).method === 'POST' && JSON.parse(n3Props).headers['x-csrf-token'] === 'tok-123' && JSON.parse(n3Props).body.q === 'maya', String(n3Props));
+  const recMeta = await evaluate(`JSON.stringify({ hidden: document.getElementById('recDialog').hidden, name: InsideView.tested('n3')?.json?.items?.[0]?.name, msg: document.getElementById('sbMsg')?.textContent, badge: document.querySelector('.in-right .ip-badge')?.textContent })`);
+  yes('...sets the recorded answer for wiring and warns about token headers', (() => { const m = JSON.parse(recMeta); return m.hidden && m.name === 'Maya Chen' && (m.msg || '').includes('x-csrf-token') && (m.badge || '').startsWith('200'); })(), recMeta);
+
   await click(await pos(`document.querySelector('.in-back')`));
   yes('the back arrow goes out again', await until(`InsideView.isOpen() === null`));
   yes('nothing was thrown on the way', errors.length === 0, errors.join(' | ').slice(0, 400));

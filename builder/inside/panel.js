@@ -441,6 +441,29 @@
     btn.disabled = busy.has(key);
     const line = el('div', 'ip-testline');
     line.append(btn);
+    if (typeof recordingDialog === 'function' && typeof recordedCall === 'function') {
+      const recBtn = el('button', 'ip-btn ip-recbtn', 'From a recording');
+      recBtn.type = 'button';
+      recBtn.addEventListener('click', () => {
+        recordingDialog((entry) => {
+          if (openOwner() !== ownerId) return;
+          const { step, answer, tokens } = recordedCall(entry);
+          const I = model();
+          let next = insideNow();
+          if (!I || !next) return;
+          next = I.setField(next, node.id, 'method', step.method || 'GET');
+          next = I.setField(next, node.id, 'url', step.url || '');
+          next = I.setField(next, node.id, 'headers', step.headers || undefined);
+          next = I.setField(next, node.id, 'body', step.body !== undefined ? step.body : undefined);
+          if (!apply(next, `${node.id}:rec`)) return;
+          if (answer && view().setTested) view().setTested(node.id, answer);
+          const note = tokens && tokens.length ? ` Check token header: ${tokens.join(', ')}.` : '';
+          tell(`Loaded ${step.method} ${step.url}.${note}`);
+          draw();
+        });
+      });
+      line.append(recBtn);
+    }
     const answer = v.tested ? v.tested(node.id) : null;
     if (answer && typeof answer === 'object' && answer.status !== undefined) line.append(badge(answer));
     s.append(line);

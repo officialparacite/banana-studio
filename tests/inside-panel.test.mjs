@@ -273,6 +273,16 @@ try {
   yes('the note is editable', got.key === 'field:n1:note' && nodeIn(got.inside, 'n1').props.note === 'Finds the person');
 
   // ---- Test this call ----
+  yes('From a recording shows when recordingDialog exists, and is omitted cleanly when absent', await evaluate(sid, `(() => {
+    const withRec = !!${P('.ip-testbtn')} && !!${P('.ip-recbtn')};
+    const real = window.recordingDialog;
+    window.recordingDialog = undefined;
+    InsidePanel.draw();
+    const withoutRec = !!${P('.ip-testbtn')} && !${P('.ip-recbtn')};
+    window.recordingDialog = real;
+    InsidePanel.draw();
+    return withRec && withoutRec;
+  })()`));
   yes('an empty wired value gets a small box for a test value', await evaluate(sid, `${R}.querySelectorAll('.ip-test .ip-testvalue').length`) === 1 && await evaluate(sid, `${P('.ip-test .ip-testvalue')}.dataset.testValue`) === 'alias');
   // ---- a call that fails ----
   await click(sid, P('.ip-test .ip-testvalue'));

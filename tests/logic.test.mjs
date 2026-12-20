@@ -205,7 +205,7 @@ eq('a selector for every row like this one: a cell stays the same cell in every 
   Banana.generalize('ul.items > li.item:nth-of-type(4) > a'), Banana.generalize('#list > tbody > tr:nth-of-type(2)'), Banana.generalize('div.cards > div:nth-of-type(3) > span:nth-of-type(2)')],
 ['#list > tbody > tr > td:nth-of-type(3)', 'h1.name', 'ul.items > li.item > a', '#list > tbody > tr', 'div.cards > div:nth-of-type(3) > span']);
 
-// Kiro Recorder recordings
+// CDP Recorder recordings
 const rec = { network: [
   { method: 'GET', url: 'https://x.example.com/logo.png', resourceType: 'Image', status: 200 },
   { method: 'POST', url: 'https://metrics.example.com/1/events', resourceType: 'Fetch', status: 200 },
